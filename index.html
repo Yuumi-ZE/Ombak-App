@@ -439,11 +439,19 @@
       </div>
 
       <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-        <span id="receiptPrinterStatusLabel" class="text-[11px] font-bold text-slate-400">Preview Struk</span>
-        <button onclick="closeReceiptModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="receiptPrinterStatusLabel" class="text-[11px] font-bold text-slate-500 truncate">Preview Struk</span>
+          <span id="receiptBtStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600 shrink-0">
+            <span id="receiptBtStatusDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+            <span id="receiptBtStatusText">Cetak Sistem</span>
+          </span>
+        </div>
+        <button onclick="closeReceiptModal()" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 shrink-0">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
+
+      <div id="receiptBtFallbackNotice" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-200/90 text-[11px] text-amber-900 leading-snug"></div>
 
       <div id="receiptPrintArea" class="bg-[#FAFBFD] p-4 rounded-2xl border border-dashed border-slate-300 text-xs font-mono text-slate-800"></div>
 
@@ -4082,33 +4090,33 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
           <div class="space-y-4">
             <div class="bg-white force-light-surface p-4 sm:p-5 rounded-2xl border border-[#ECEEF5] shadow-card space-y-3.5">
-              <div>
-                <h3 class="text-sm font-extrabold text-slate-900">Identitas & Logo Aplikasi</h3>
-                <p class="text-[11px] text-slate-400">Ubah nama aplikasi, subjudul, dan logo yang tampil di login, sidebar, dan header</p>
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">Pengaturan Printer Thermal</h3>
+                  <p class="text-[11px] text-slate-400">Status koneksi Bluetooth real-time, fallback cetak sistem & info struk</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onclick="checkBluetoothPrinterConnection()"
+                    class="px-3 py-1.5 rounded-xl bg-[#EAF2FF] hover:bg-blue-600 text-blue-700 hover:text-white text-xs font-extrabold flex items-center gap-1.5 transition-colors"
+                  >
+                    <i data-lucide="bluetooth" class="w-3.5 h-3.5"></i>
+                    <span>${tp.btConnected ? 'Ganti / Hubungkan BT' : 'Hubungkan Bluetooth'}</span>
+                  </button>
+                  ${tp.btConnected ? `
+                    <button
+                      type="button"
+                      onclick="disconnectBluetoothPrinter()"
+                      class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold"
+                    >
+                      Putuskan
+                    </button>
+                  ` : ''}
+                </div>
               </div>
 
-              <form onsubmit="saveAppBrandingSettings(event)" class="space-y-3 text-xs">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-1">Nama Aplikasi</label>
-                    <input
-                      id="appBrandNameInput"
-                      type="text"
-                      required
-                      value="${escapeHtml(branding.appName)}"
-                      placeholder="iZZiLife POS"
-                      class="w-full px-3 py-1.5 rounded-xl font-bold bg-white text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-600 mb-1">Subjudul / Tagline Aplikasi</label>
-                    <input
-                      id="appBrandSubtitleInput"
-                      type="text"
-                      value="${escapeHtml(branding.appSubtitle)}"
-                      placeholder="Carwash & Coffee"
-                      class="w-full px-3 py-1.5 rounded-xl font-semibold bg-white text-slate-900"
-                    />
+              ${buildBluetoothPrinterStatusCardHtml(tp)}
                   </div>
                 </div>
 
@@ -4828,6 +4836,134 @@
     // =========================================================================
     // 10. STRUK THERMAL, BLUETOOTH & PRINT
     // =========================================================================
+    let btConnectionState = 'DISCONNECTED'; // 'CONNECTED' | 'CONNECTING' | 'DISCONNECTED' | 'UNSUPPORTED'
+    let btLastErrorMsg = '';
+    let btDisconnectBoundDeviceId = null;
+
+    function isWebBluetoothSupported() {
+      return typeof navigator !== 'undefined' && Boolean(navigator.bluetooth && typeof navigator.bluetooth.requestDevice === 'function');
+    }
+
+    function getBluetoothStatusMeta(tp = null) {
+      const printerCfg = tp || appState?.settings?.thermalPrinter || {};
+      const supported = isWebBluetoothSupported();
+      const gattConnected = Boolean(activeBluetoothDevice && activeBluetoothDevice.gatt && activeBluetoothDevice.gatt.connected);
+
+      if (btConnectionState === 'CONNECTING') {
+        return {
+          code: 'CONNECTING',
+          label: 'Menghubungkan...',
+          deviceName: printerCfg.btDeviceName || activeBluetoothDevice?.name || 'Printer Thermal',
+          badgeClass: 'bg-sky-50 text-sky-700 border border-sky-200',
+          dotClass: 'bg-sky-500 animate-ping',
+          guidance: 'Menunggu pemilihan perangkat Bluetooth dan koneksi GATT...',
+        };
+      }
+
+      if (!supported || btConnectionState === 'UNSUPPORTED') {
+        return {
+          code: 'UNSUPPORTED',
+          label: 'Tidak Didukung • Fallback Cetak Sistem',
+          deviceName: '',
+          badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200',
+          dotClass: 'bg-amber-500',
+          guidance: 'Web Bluetooth tidak tersedia di browser/webview ini. Tombol Cetak otomatis memakai dialog Cetak Sistem / Print (atau RawBT/driver printer OS).',
+        };
+      }
+
+      if (gattConnected || printerCfg.btConnected) {
+        const devName = activeBluetoothDevice?.name || printerCfg.btDeviceName || 'Printer Thermal BT';
+        return {
+          code: 'CONNECTED',
+          label: `Terhubung: ${devName}`,
+          deviceName: devName,
+          badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+          dotClass: 'bg-emerald-500',
+          guidance: btLastErrorMsg
+            ? `${btLastErrorMsg} — Cetak sistem tersedia sebagai cadangan.`
+            : 'Perangkat Bluetooth siap menerima data ESC/POS saat menekan Cetak.',
+        };
+      }
+
+      const prevName = printerCfg.btDeviceName ? ` (${printerCfg.btDeviceName})` : '';
+      return {
+        code: 'DISCONNECTED',
+        label: `Belum Terhubung${prevName}`,
+        deviceName: printerCfg.btDeviceName || '',
+        badgeClass: 'bg-slate-100 text-slate-700 border border-slate-200',
+        dotClass: 'bg-slate-400',
+        guidance: btLastErrorMsg
+          ? `${btLastErrorMsg} Anda tetap bisa langsung mencetak lewat Cetak Sistem.`
+          : 'Printer Bluetooth belum terhubung. Klik "Hubungkan Bluetooth" atau gunakan Cetak Sistem secara langsung.',
+      };
+    }
+
+    function bindBluetoothDisconnectListener(device) {
+      if (!device || btDisconnectBoundDeviceId === device.id) return;
+      btDisconnectBoundDeviceId = device.id;
+      device.addEventListener('gattserverdisconnected', () => {
+        btConnectionState = 'DISCONNECTED';
+        btLastErrorMsg = 'Koneksi Bluetooth terputus dari perangkat.';
+        if (appState?.settings?.thermalPrinter) {
+          appState.settings.thermalPrinter.btConnected = false;
+          saveState(false);
+        }
+        updatePrinterStatusUI();
+        showToast('Koneksi printer Bluetooth terputus. Cetak otomatis beralih ke Cetak Sistem jika diperlukan.', 'warning');
+      });
+    }
+
+    function buildBluetoothPrinterStatusCardHtml(tp) {
+      const meta = getBluetoothStatusMeta(tp);
+      return `
+        <div id="btPrinterStatusCard" class="p-3 rounded-2xl bg-[#FAFBFD] border border-[#ECEEF5] space-y-1.5 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-bold text-slate-600">Status Koneksi Bluetooth:</span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${meta.badgeClass}">
+              <span class="w-2 h-2 rounded-full ${meta.dotClass}"></span>
+              <span>${escapeHtml(meta.label)}</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-snug">${escapeHtml(meta.guidance)}</p>
+        </div>
+      `;
+    }
+
+    function updatePrinterStatusUI() {
+      const tp = appState?.settings?.thermalPrinter || {};
+      const meta = getBluetoothStatusMeta(tp);
+
+      const statusLabel = document.getElementById('receiptPrinterStatusLabel');
+      if (statusLabel) {
+        statusLabel.textContent = `Kertas ${tp.paperWidth || '58mm'}`;
+      }
+
+      const badge = document.getElementById('receiptBtStatusBadge');
+      const dot = document.getElementById('receiptBtStatusDot');
+      const text = document.getElementById('receiptBtStatusText');
+      if (badge && dot && text) {
+        badge.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${meta.badgeClass}`;
+        dot.className = `w-1.5 h-1.5 rounded-full ${meta.dotClass}`;
+        text.textContent = meta.label;
+      }
+
+      const notice = document.getElementById('receiptBtFallbackNotice');
+      if (notice) {
+        if (meta.code === 'UNSUPPORTED' || meta.code === 'DISCONNECTED') {
+          notice.classList.remove('hidden');
+          notice.textContent = `${meta.guidance} Klik "Cetak" untuk membuka dialog Cetak Sistem.`;
+        } else {
+          notice.classList.add('hidden');
+          notice.textContent = '';
+        }
+      }
+
+      const card = document.getElementById('btPrinterStatusCard');
+      if (card) {
+        card.outerHTML = buildBluetoothPrinterStatusCardHtml(tp);
+      }
+    }
+
     function getTemporaryReceiptLogoHtml() {
       const { appName } = getAppBranding();
       const shortMark = appName.slice(0, 2).toUpperCase() || 'IZ';
@@ -4859,13 +4995,6 @@
           savedBanner.classList.add('hidden');
           savedBanner.classList.remove('flex');
         }
-      }
-
-      const statusLabel = document.getElementById('receiptPrinterStatusLabel');
-      if (statusLabel) {
-        statusLabel.textContent = tp.btConnected
-          ? `Printer BT: ${tp.btDeviceName || 'Terhubung'} (${tp.paperWidth || '58mm'})`
-          : `Kertas ${tp.paperWidth || '58mm'} • Siap Cetak`;
       }
 
       const logoHtml = tp.logoDataUrl
@@ -4932,6 +5061,7 @@
           <div class="text-center text-[10px] text-slate-500 pt-2">${escapeHtml(footerNote)}</div>
         </div>
       `;
+      updatePrinterStatusUI();
       const modal = document.getElementById('receiptModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -4992,10 +5122,15 @@
     }
 
     async function sendToBluetoothThermalPrinter(trx) {
-      if (!navigator.bluetooth) {
+      if (!isWebBluetoothSupported()) {
+        btConnectionState = 'UNSUPPORTED';
+        updatePrinterStatusUI();
         return false;
       }
       try {
+        btConnectionState = 'CONNECTING';
+        updatePrinterStatusUI();
+
         let device = activeBluetoothDevice;
         if (!device || !device.gatt?.connected) {
           device = await navigator.bluetooth.requestDevice({
@@ -5007,6 +5142,7 @@
             ],
           });
           activeBluetoothDevice = device;
+          bindBluetoothDisconnectListener(device);
         }
         const server = await device.gatt.connect();
         const services = await server.getPrimaryServices();
@@ -5029,33 +5165,60 @@
             await writeChar.writeValue(chunk);
           }
         }
+        btConnectionState = 'CONNECTED';
+        btLastErrorMsg = '';
         appState.settings.thermalPrinter.btConnected = true;
         appState.settings.thermalPrinter.btDeviceName = device.name || 'Printer Bluetooth';
         saveState(false);
+        updatePrinterStatusUI();
         return true;
       } catch (err) {
+        btConnectionState = 'DISCONNECTED';
+        btLastErrorMsg = err?.message ? `Gagal kirim BT: ${err.message}` : 'Pengiriman Bluetooth gagal.';
+        if (appState?.settings?.thermalPrinter) {
+          appState.settings.thermalPrinter.btConnected = false;
+          saveState(false);
+        }
+        updatePrinterStatusUI();
         return false;
       }
     }
 
     async function printReceiptAction() {
       const trx = appState.transactions.find(t => t.id === appState.lastCompletedTrxId) || appState.transactions[0];
+      if (!isWebBluetoothSupported()) {
+        btConnectionState = 'UNSUPPORTED';
+        updatePrinterStatusUI();
+        showToast('Web Bluetooth tidak didukung di browser ini. Membuka Cetak Sistem...', 'warning');
+        window.print();
+        return;
+      }
+
       if (appState.settings.thermalPrinter?.btConnected && trx) {
         const sent = await sendToBluetoothThermalPrinter(trx);
         if (sent) {
           showToast(`Struk terkirim ke ${appState.settings.thermalPrinter.btDeviceName || 'Printer Bluetooth'}`);
           return;
         }
+        showToast('Gagal cetak via Bluetooth, beralih otomatis ke Cetak Sistem.', 'warning');
       }
       window.print();
     }
 
     async function checkBluetoothPrinterConnection() {
-      if (!navigator.bluetooth) {
-        showToast('Web Bluetooth tidak didukung di browser ini. Gunakan tombol Cetak / Print sistem.', 'warning');
+      if (!isWebBluetoothSupported()) {
+        btConnectionState = 'UNSUPPORTED';
+        btLastErrorMsg = 'Browser / webview ini tidak mendukung Web Bluetooth API.';
+        updatePrinterStatusUI();
+        renderAll();
+        showToast('Web Bluetooth tidak didukung di browser ini. Gunakan Cetak Sistem (window.print) atau buka di Chrome/Edge HTTPS/localhost.', 'warning');
         return;
       }
       try {
+        btConnectionState = 'CONNECTING';
+        btLastErrorMsg = '';
+        updatePrinterStatusUI();
+
         const device = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
           optionalServices: [
@@ -5065,14 +5228,43 @@
           ],
         });
         activeBluetoothDevice = device;
+        bindBluetoothDisconnectListener(device);
+
+        if (device.gatt) {
+          await device.gatt.connect();
+        }
+
+        btConnectionState = 'CONNECTED';
+        btLastErrorMsg = '';
         appState.settings.thermalPrinter.btConnected = true;
         appState.settings.thermalPrinter.btDeviceName = device.name || 'Printer Thermal BT';
         saveState(false);
         renderAll();
         showToast(`Terhubung ke printer Bluetooth: ${appState.settings.thermalPrinter.btDeviceName}`);
       } catch (err) {
-        showToast('Koneksi Bluetooth dibatalkan atau belum dipilih.', 'warning');
+        btConnectionState = 'DISCONNECTED';
+        btLastErrorMsg = 'Koneksi Bluetooth dibatalkan atau perangkat belum terhubung.';
+        appState.settings.thermalPrinter.btConnected = false;
+        saveState(false);
+        renderAll();
+        showToast('Koneksi Bluetooth dibatalkan atau belum dipilih. Cetak Sistem tetap siap digunakan.', 'warning');
       }
+    }
+
+    function disconnectBluetoothPrinter() {
+      try {
+        if (activeBluetoothDevice && activeBluetoothDevice.gatt && activeBluetoothDevice.gatt.connected) {
+          activeBluetoothDevice.gatt.disconnect();
+        }
+      } catch (e) {}
+      btConnectionState = 'DISCONNECTED';
+      btLastErrorMsg = '';
+      if (appState?.settings?.thermalPrinter) {
+        appState.settings.thermalPrinter.btConnected = false;
+        saveState(false);
+      }
+      renderAll();
+      showToast('Koneksi printer Bluetooth diputuskan.');
     }
 
     function testPrintThermalReceipt() {
@@ -6425,6 +6617,9 @@
     // 15. INISIALISASI APLIKASI & AUTO-UPDATE DATABASE KENDARAAN SAAT DEPLOY
     // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
+      if (!isWebBluetoothSupported()) {
+        btConnectionState = 'UNSUPPORTED';
+      }
       populateCarBrandDatalist();
       renderAll();
 
