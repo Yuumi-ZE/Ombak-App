@@ -440,7 +440,7 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 2: PREVIEW STRUK & CETAK THERMAL (58MM / 80MM)                  -->
+  <!-- MODAL 2: PREVIEW STRUK & Cetak Struk (58MM / 80MM)                  -->
   <!-- ===================================================================== -->
   <div id="receiptModal" class="fixed inset-0 z-[88] modal-backdrop hidden items-center justify-center p-4">
     <div class="bg-white force-light-surface text-slate-900 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-3.5">
@@ -470,7 +470,7 @@
         </button>
         <button onclick="printReceiptAction()" class="py-2.5 rounded-xl bg-brandIndigo text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
           <i data-lucide="printer" class="w-4 h-4"></i>
-          <span>Cetak Thermal</span>
+          <span>Cetak Struk</span>
         </button>
       </div>
     </div>
@@ -4414,10 +4414,9 @@
                   </div>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <button type="button" onclick="testPrintSampleReceipt()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-bold text-slate-700 flex items-center gap-1.5">
-                    <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-                    <span>Test Cetak Struk</span>
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                  <button type="button" onclick="openTestThermalReceipt()" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-bold text-slate-700">
+                    Test Print Struk
                   </button>
                   <button type="submit" class="px-4 py-2 rounded-xl bg-brandIndigo hover:bg-brandIndigoDark text-white font-extrabold">
                     Simpan Pengaturan Printer
@@ -4427,282 +4426,317 @@
             </div>
           </div>
 
-          <div class="bg-white force-light-surface p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-card space-y-3 self-start">
-            <div>
-              <h3 class="text-sm font-extrabold text-slate-900">Hak Akses Kasir (Non-Owner)</h3>
-              <p class="text-[11px] text-slate-400">Atur fitur mana saja yang boleh diakses oleh user dengan role KASIR</p>
+          <div class="bg-white force-light-surface p-4 sm:p-5 rounded-2xl border border-slate-100 shadow-card space-y-3 h-fit">
+            <h3 class="text-sm font-extrabold text-slate-900">Pengaturan Hak Akses Non-Owner (Kasir)</h3>
+            <p class="text-[11px] text-slate-400">Owner dapat menentukan fitur apa saja yang boleh diakses oleh akun Kasir.</p>
+            <div class="space-y-2 text-xs">
+              ${[
+                ['canAccessHistory', 'Akses Menu Riwayat Transaksi'],
+                ['canReprintReceipt', 'Cetak Ulang Struk Pembayaran'],
+                ['canEditTransaction', 'Edit Data Transaksi'],
+                ['canDeleteTransaction', 'Hapus Transaksi'],
+                ['canAccessMealKasbon', 'Akses Uang Makan & Kasbon'],
+                ['canAccessPayroll', 'Akses Slip Gaji & Rekap Sheet'],
+                ['canAccessAdmin', 'Akses Data Pegawai, Katalog & User'],
+              ].map(([key, label]) => `
+                <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 cursor-pointer">
+                  <span class="font-bold text-slate-700">${label}</span>
+                  <input type="checkbox" ${perms[key] ? 'checked' : ''} onchange="toggleNonOwnerPerm('${key}', this.checked)" class="w-4 h-4 accent-brandIndigo" />
+                </label>
+              `).join('')}
             </div>
-
-            ${[
-              ['canAccessHistory', 'Akses Menu Riwayat Transaksi'],
-              ['canReprintReceipt', 'Izinkan Cetak Ulang Struk'],
-              ['canEditTransaction', 'Izinkan Edit Data Transaksi'],
-              ['canDeleteTransaction', 'Izinkan Hapus Data Transaksi'],
-              ['canAccessMealKasbon', 'Akses Menu Uang Makan & Kasbon'],
-              ['canAccessPayroll', 'Akses Menu Slip Gaji & Sheet'],
-              ['canAccessAdmin', 'Akses Menu Manajemen Admin'],
-            ].map(([key, label]) => `
-              <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs font-bold text-slate-700 cursor-pointer">
-                <span>${label}</span>
-                <input type="checkbox" ${perms[key] ? 'checked' : ''} onchange="toggleNonOwnerPerm('${key}', this.checked)" class="w-4 h-4 accent-brandIndigo" />
-              </label>
-            `).join('')}
           </div>
         </div>
       `;
     }
 
-    // =========================================================================
-    // 9. KERANJANG, ESTIMASI PEMBAYARAN CASH & CHECKOUT TRANSAKSI
-    // =========================================================================
-    function getCartTotal() {
-      return appState.cart.items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0);
+    function saveAppBrandingSettings(e) {
+      e.preventDefault();
+      if (!isOwner()) return;
+      const appName = SecureBackendGateway.sanitizeText(document.getElementById('appBrandNameInput')?.value, 45) || 'iZZiLife POS';
+      const appSubtitle = SecureBackendGateway.sanitizeText(document.getElementById('appBrandSubtitleInput')?.value, 60) || 'Carwash & Coffee';
+      appState.settings.appBranding = {
+        ...appState.settings.appBranding,
+        appName,
+        appSubtitle,
+      };
+      saveState(true);
+      renderAll();
+      showToast('Identitas & nama aplikasi berhasil disimpan!');
     }
 
-    function cartHasWashService() {
-      return appState.cart.items.some(i => isWashServiceCategory(i.category));
-    }
-
-    function getCartWasherSummary() {
-      const idSet = new Set();
-      appState.cart.items.forEach(it => {
-        if (isWashServiceCategory(it.category) && Array.isArray(it.washerIds)) {
-          it.washerIds.forEach(id => idSet.add(id));
-        }
-      });
-      return Array.from(idSet)
-        .map(id => appState.employees.find(e => e.id === id)?.name)
-        .filter(Boolean)
-        .join(', ');
-    }
-
-    function syncCashWithCartTotal(force = false) {
-      const total = getCartTotal();
-      if (appState.cart.paymentMethod !== 'Cash') {
-        appState.cart.cashReceived = total;
-        return;
+    function handleAppBrandingLogoUpload(event) {
+      if (!isOwner()) return;
+      const file = event.target.files?.[0];
+      if (!file) return;
+      if (file.size > 1024 * 1024) {
+        return showToast('Ukuran gambar logo maksimal 1 MB.', 'error');
       }
-      if (force || !appState.cart.cashManuallyEdited) {
-        appState.cart.cashReceived = total;
-      }
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxW = 240;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          appState.settings.appBranding.logoDataUrl = canvas.toDataURL('image/png', 0.9);
+          saveState(true);
+          renderAll();
+          showToast('Logo aplikasi berhasil diperbarui!');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
     }
 
-    function addItemToCart(itemId) {
-      try {
-        SecureBackendGateway.assertAuthorized(false);
-        const catItem = appState.catalog.find(c => c.id === itemId);
-        if (!catItem) return;
-        const customAllowed = isCustomPriceItem(catItem);
-        const defaultWasherId = isWashServiceCategory(catItem.category) ? (getCarwashers()[0]?.id || null) : null;
-
-        const existing = appState.cart.items.find(i => i.itemId === itemId && !i.carpetOrderId);
-        if (existing) {
-          existing.qty += 1;
-          if (isWashServiceCategory(catItem.category) && (!existing.washerIds || existing.washerIds.length === 0) && defaultWasherId) {
-            existing.washerIds = [defaultWasherId];
-          }
-        } else {
-          appState.cart.items.push({
-            itemId: catItem.id,
-            name: catItem.name,
-            category: catItem.category,
-            price: Number(catItem.price) || 0,
-            customPrice: customAllowed,
-            qty: 1,
-            washerIds: defaultWasherId ? [defaultWasherId] : [],
-            carpetOrderId: null,
-          });
-        }
-        syncCashWithCartTotal(false);
-        saveState(false);
-        updateCartCounters();
-        showToast(`${catItem.name} ditambahkan ke keranjang`);
-        if (!document.getElementById('cartModal').classList.contains('hidden')) {
-          renderCartModalContent();
-        }
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+    function removeAppBrandingLogo() {
+      if (!isOwner()) return;
+      appState.settings.appBranding.logoDataUrl = '';
+      saveState(true);
+      renderAll();
+      showToast('Logo aplikasi dihapus');
     }
 
-    function updateCartItemPrice(idx, val) {
-      const item = appState.cart.items[idx];
-      if (!item) return;
-      item.price = Math.max(0, Number(val) || 0);
-      syncCashWithCartTotal(false);
+    function saveGoogleSheetDatabaseSettings(e) {
+      e.preventDefault();
+      if (!isOwner()) return;
+      const urlVal = String(document.getElementById('gsWebAppUrl')?.value || '').trim();
+      const feedVal = String(document.getElementById('gsCarFeedUrl')?.value || '').trim();
+      const autoSync = Boolean(document.getElementById('gsAutoSync')?.checked);
+      const autoUpdateCarBrandsOnBoot = Boolean(document.getElementById('gsAutoCarUpdate')?.checked);
+
+      if (urlVal && !SecureBackendGateway.isValidHttpsUrl(urlVal)) {
+        return showToast('URL Web App Google Apps Script harus diawali https://', 'error');
+      }
+      if (feedVal && !SecureBackendGateway.isValidHttpsUrl(feedVal)) {
+        return showToast('URL Feed Daftar Mobil harus diawali https://', 'error');
+      }
+
+      appState.settings.googleSheetSync = {
+        ...appState.settings.googleSheetSync,
+        webAppUrl: urlVal,
+        carBrandFeedUrl: feedVal,
+        autoSync,
+        autoUpdateCarBrandsOnBoot,
+      };
       saveState(false);
-      renderCartModalContent();
+      updateSheetSyncIndicator();
+      renderAll();
+      showToast('Konfigurasi Google Spreadsheet disimpan!');
+
+      if (urlVal) {
+        GoogleSheetDatabase.pushToSpreadsheet(false);
+      }
     }
 
-    function stepCartQty(idx, delta) {
-      const item = appState.cart.items[idx];
-      if (!item) return;
-      item.qty += delta;
-      if (item.qty <= 0) appState.cart.items.splice(idx, 1);
+    // =========================================================================
+    // 9. AKSI KERANJANG, CHECKOUT (DENGAN KUNCI ANTREAN KARPET) & PRINTER THERMAL
+    // =========================================================================
+    function addItemToCart(itemId) {
+      const cat = appState.catalog.find(c => c.id === itemId);
+      if (!cat) return;
+      const existing = appState.cart.items.find(i => i.itemId === itemId && !i.carpetOrderId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        appState.cart.items.push({
+          itemId: cat.id,
+          name: cat.name,
+          category: cat.category,
+          price: Number(cat.price) || 0,
+          customPrice: isCustomPriceItem(cat),
+          qty: 1,
+          washerIds: [],
+          carpetOrderId: null,
+        });
+      }
       syncCashWithCartTotal(false);
       saveState(false);
       updateCartCounters();
-      renderCartModalContent();
+      showToast(`${cat.name} masuk keranjang`);
     }
 
-    function toggleCartItemWasher(itemIdx, empId) {
+    function openCartModal() {
+      const m = document.getElementById('cartModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      syncCashWithCartTotal(false);
+      renderCartModalBody();
+      refreshIcons();
+    }
+
+    function closeCartModal() {
+      const m = document.getElementById('cartModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function getCartTotalAmount() {
+      return appState.cart.items.reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0);
+    }
+
+    function syncCashWithCartTotal(forceReset = false) {
+      const total = getCartTotalAmount();
+      if (forceReset || !appState.cart.cashManuallyEdited) {
+        appState.cart.cashReceived = total;
+      }
+    }
+
+    function toggleItemWasherInCart(itemIdx, empId) {
       const item = appState.cart.items[itemIdx];
       if (!item || !isWashServiceCategory(item.category)) return;
-      item.washerIds = item.washerIds || [];
+      item.washerIds = Array.isArray(item.washerIds) ? item.washerIds : [];
       const pos = item.washerIds.indexOf(empId);
       if (pos >= 0) item.washerIds.splice(pos, 1);
       else item.washerIds.push(empId);
       saveState(false);
-      renderCartModalContent();
+      renderCartModalBody();
+      refreshIcons();
     }
 
-    function setCartCashEstimate(amount, label = '') {
-      const total = getCartTotal();
-      const targetAmount = Math.max(0, Math.round(Number(amount) || 0));
-      appState.cart.cashReceived = targetAmount;
-      appState.cart.cashManuallyEdited = true;
-      saveState(false);
-      renderCartModalContent();
-      if (label && targetAmount < total) {
-        showToast(`Estimasi tunai ${formatRupiah(targetAmount)} masih kurang ${formatRupiah(total - targetAmount)}`, 'warning');
-      }
-    }
-
-    function getCashEstimateSuggestions(total) {
-      const cleanTotal = Math.max(0, Math.round(Number(total) || 0));
-      const candidates = [
-        { label: 'Uang Pas', amount: cleanTotal },
-        { label: '+Rp 5rb', amount: cleanTotal + 5000 },
-        { label: '+Rp 10rb', amount: cleanTotal + 10000 },
-        { label: 'Bulat 10rb', amount: Math.ceil(cleanTotal / 10000) * 10000 },
-        { label: 'Bulat 50rb', amount: Math.ceil(cleanTotal / 50000) * 50000 },
-        { label: 'Rp 50rb', amount: 50000 },
-        { label: 'Rp 100rb', amount: 100000 },
-        { label: 'Rp 200rb', amount: 200000 },
-      ];
-
-      const map = new Map();
-      candidates.forEach(c => {
-        if (c.amount <= 0) return;
-        const key = String(c.amount);
-        if (!map.has(key)) {
-          map.set(key, c);
+    function applyWasherToAllWashItemsInCart(itemIdx) {
+      const sourceItem = appState.cart.items[itemIdx];
+      if (!sourceItem || !isWashServiceCategory(sourceItem.category)) return;
+      const cloned = [...(sourceItem.washerIds || [])];
+      appState.cart.items.forEach(it => {
+        if (isWashServiceCategory(it.category)) {
+          it.washerIds = [...cloned];
         }
       });
-
-      return Array.from(map.values())
-        .sort((a, b) => a.amount - b.amount)
-        .slice(0, 6);
+      saveState(false);
+      renderCartModalBody();
+      refreshIcons();
+      showToast('Carwasher diterapkan ke semua item layanan cuci di keranjang');
     }
 
-    function openCartModal() {
-      try {
-        SecureBackendGateway.assertAuthorized(false);
-        syncCashWithCartTotal(false);
-        renderCartModalContent();
-        const modal = document.getElementById('cartModal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        refreshIcons();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+    function updateCartItemCustomPrice(itemIdx, rawVal) {
+      const item = appState.cart.items[itemIdx];
+      if (!item) return;
+      const num = Math.max(0, Number(rawVal) || 0);
+      item.price = num;
+      item.customPrice = true;
+      syncCashWithCartTotal(false);
+      saveState(false);
+      renderCartModalBody();
+      refreshIcons();
     }
 
-    function closeCartModal() {
-      const modal = document.getElementById('cartModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function renderCartModalContent() {
+    function renderCartModalBody() {
       const body = document.getElementById('cartModalBody');
-      if (!body) return;
-
-      const cart = appState.cart;
-      const total = getCartTotal();
+      const items = appState.cart.items;
+      const total = getCartTotalAmount();
       const carwashers = getCarwashers();
-      const hasWash = cartHasWashService();
-      const isCarpetOnlyCart = cart.items.length > 0 && cart.items.every(i => Boolean(i.carpetOrderId) || i.category === 'CARPET');
-      const cashReceived = Number(cart.cashReceived) || 0;
-      const isCashShort = cart.paymentMethod === 'Cash' && cashReceived < total;
-      const cashDiff = Math.abs(cashReceived - total);
-      const estimateChips = getCashEstimateSuggestions(total);
+      const washItemsCount = items.filter(i => isWashServiceCategory(i.category)).length;
+      const hasCarwashService = items.some(i => i.category === 'CARWASH' && !i.carpetOrderId && !isCarpetItem(i));
+
+      if (items.length === 0) {
+        body.innerHTML = `
+          <div class="py-10 text-center space-y-2.5">
+            <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
+              <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+            </div>
+            <p class="text-xs font-semibold text-slate-500">Keranjang pesanan masih kosong.</p>
+            <button onclick="closeCartModal(); navigateTo('pos', { subView: 'CATALOG' });" class="px-4 py-2 rounded-xl bg-brandIndigo text-white text-xs font-bold">
+              Pilih Menu di Kasir POS
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (appState.cart.paymentMethod === 'Cash') {
+        syncCashWithCartTotal(false);
+      }
+
+      const cashVal = Number(appState.cart.cashReceived) || 0;
+      const changeVal = Math.max(0, cashVal - total);
+      const shortVal = Math.max(0, total - cashVal);
 
       body.innerHTML = `
-        <div class="grid grid-cols-1 ${isCarpetOnlyCart ? 'sm:grid-cols-1' : 'sm:grid-cols-3'} gap-2 text-xs">
-          <div>
-            <label class="block font-bold text-slate-500 mb-1">Nama Pelanggan</label>
-            <input type="text" value="${escapeHtml(cart.customer)}" oninput="appState.cart.customer = this.value; saveState(false);" placeholder="Pelanggan Umum" class="w-full px-3 py-1.5 rounded-xl font-semibold bg-white text-slate-900" />
-          </div>
-          ${isCarpetOnlyCart ? '' : `
-            <div>
-              <label class="block font-bold text-slate-500 mb-1">Merek / Tipe Mobil</label>
-              <input type="text" list="carBrandDatalist" value="${escapeHtml(cart.carBrand || '')}" oninput="appState.cart.carBrand = this.value; saveState(false);" placeholder="Pilih atau ketik merek mobil" class="w-full px-3 py-1.5 rounded-xl font-semibold bg-white text-slate-900" />
-            </div>
-            <div>
-              <label class="block font-bold text-slate-500 mb-1">Plat Nomor</label>
-              <input type="text" value="${escapeHtml(cart.plateNumber)}" oninput="appState.cart.plateNumber = this.value; saveState(false);" placeholder="Umum" class="w-full px-3 py-1.5 rounded-xl font-semibold uppercase bg-white text-slate-900" />
-            </div>
-          `}
-        </div>
-
-        <div class="space-y-2 max-h-60 overflow-y-auto pr-1">
-          ${cart.items.length === 0 ? `
-            <div class="py-7 text-center text-xs text-slate-400 bg-slate-50 rounded-2xl">Keranjang masih kosong. Tambahkan layanan atau menu dari katalog POS.</div>
-          ` : cart.items.map((item, idx) => {
-            const isWash = isWashServiceCategory(item.category);
+        <div class="space-y-2.5 max-h-64 overflow-y-auto pr-0.5">
+          ${items.map((item, idx) => {
             const catDef = appState.catalog.find(c => c.id === item.itemId);
-            const allowCustomPrice = isCustomPriceItem(catDef, item);
-            const selectedWashers = item.washerIds || [];
-            const itemSubtotal = (Number(item.price) || 0) * (Number(item.qty) || 1);
-            const itemFee30 = isWash ? Math.round(itemSubtotal * 0.30) : 0;
+            const allowCustom = isCustomPriceItem(catDef, item);
+            const isWash = isWashServiceCategory(item.category);
+            const isCarpetTicket = Boolean(item.carpetOrderId);
+            const itemSub = item.price * item.qty;
+            const itemFee30 = isWash ? Math.round(itemSub * 0.30) : 0;
+            const itemWashers = Array.isArray(item.washerIds) ? item.washerIds : [];
+            const perPerson = isWash && itemWashers.length > 0 ? Math.round(itemFee30 / itemWashers.length) : 0;
 
             return `
-              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-2 text-xs">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="font-bold text-slate-900 truncate">${escapeHtml(item.name)}</div>
-                    <div class="text-[11px] font-semibold text-slate-500">
-                      ${allowCustomPrice
-                        ? `<span class="text-indigo-600 font-bold">Harga Custom:</span> <input type="number" min="0" step="1000" value="${Number(item.price) || 0}" onchange="updateCartItemPrice(${idx}, this.value)" class="w-28 px-2 py-0.5 rounded-lg font-extrabold text-brandIndigo bg-white border border-indigo-200 ml-1" />`
-                        : `${formatRupiah(item.price)} / item`
-                      }
-                      <span class="ml-1.5 text-slate-700 font-extrabold">• Sub: ${formatRupiah(itemSubtotal)}</span>
+              <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase ${isCarpetTicket ? 'bg-teal-100 text-teal-800' : (isWash ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-800')}">
+                        ${isCarpetTicket ? 'Tiket Karpet' : (isWash ? 'Carwash' : 'Kedai')}
+                      </span>
+                      <span class="text-xs font-extrabold text-slate-900">${escapeHtml(item.name)}</span>
                     </div>
+
+                    ${allowCustom ? `
+                      <div class="mt-1.5 flex items-center gap-2">
+                        <span class="text-[11px] font-bold text-slate-500">Harga (Rp):</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1000"
+                          value="${item.price}"
+                          onchange="updateCartItemCustomPrice(${idx}, this.value)"
+                          class="w-32 px-2.5 py-1 rounded-lg text-xs font-extrabold text-brandIndigo bg-white border border-indigo-200"
+                        />
+                        <span class="text-[11px] font-bold text-slate-500">× ${item.qty} = ${formatRupiah(itemSub)}</span>
+                      </div>
+                    ` : `
+                      <div class="text-[11px] text-slate-500 mt-0.5">${formatRupiah(item.price)} × ${item.qty} = <b>${formatRupiah(itemSub)}</b></div>
+                    `}
                   </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="stepCartQty(${idx}, -1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">-</button>
-                    <span class="w-5 text-center font-extrabold text-slate-900">${item.qty}</span>
-                    <button type="button" onclick="stepCartQty(${idx}, 1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 font-bold text-slate-700">+</button>
+
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${!isCarpetTicket ? `
+                      <button type="button" onclick="updateCartQty(${idx}, -1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 font-bold text-xs text-slate-700">-</button>
+                      <span class="w-5 text-center text-xs font-extrabold text-slate-900">${item.qty}</span>
+                      <button type="button" onclick="updateCartQty(${idx}, 1)" class="w-6 h-6 rounded-lg bg-white border border-slate-200 font-bold text-xs text-slate-700">+</button>
+                    ` : ''}
+                    <button type="button" onclick="removeCartItem(${idx})" class="ml-1 text-slate-400 hover:text-rose-500"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                   </div>
                 </div>
 
                 ${isWash ? `
-                  <div class="pt-1.5 border-t border-slate-200/70">
-                    <div class="flex items-center justify-between text-[11px] mb-1">
-                      <span class="font-bold text-slate-600">Carwasher (Fee 30% = ${formatRupiah(itemFee30)}):</span>
-                      <span class="text-[10px] font-bold ${selectedWashers.length > 0 ? 'text-emerald-600' : 'text-rose-500'}">
-                        ${selectedWashers.length > 0 ? `${selectedWashers.length} orang dipilih` : 'Wajib pilih carwasher'}
-                      </span>
+                  <div class="pt-2 border-t border-slate-200/70 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                      <span class="font-bold text-slate-700">Carwasher Item Ini (Fee 30%: ${formatRupiah(itemFee30)}):</span>
+                      ${washItemsCount > 1 && itemWashers.length > 0 ? `
+                        <button type="button" onclick="applyWasherToAllWashItemsInCart(${idx})" class="text-[10px] font-extrabold text-brandIndigo hover:underline">
+                          Terapkan ke semua item cuci
+                        </button>
+                      ` : ''}
                     </div>
                     <div class="flex flex-wrap gap-1.5">
                       ${carwashers.map(cw => {
-                        const active = selectedWashers.includes(cw.id);
+                        const active = itemWashers.includes(cw.id);
                         return `
                           <button
                             type="button"
-                            onclick="toggleCartItemWasher(${idx}, '${escapeJsAttr(cw.id)}')"
-                            class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all ${
-                              active
-                                ? 'bg-brandIndigo text-white border-brandIndigo'
-                                : 'bg-white text-slate-700 border-slate-200 hover:border-brandIndigo/60'
+                            onclick="toggleItemWasherInCart(${idx}, '${escapeJsAttr(cw.id)}')"
+                            class="px-2.5 py-1 rounded-xl text-xs font-bold border transition-all ${
+                              active ? 'bg-brandIndigo text-white border-brandIndigo' : 'bg-white text-slate-700 border-slate-200'
                             }"
                           >
                             ${active ? '✓ ' : ''}${escapeHtml(cw.name)}
                           </button>
                         `;
                       }).join('')}
+                    </div>
+                    <div class="text-[11px] font-semibold ${itemWashers.length > 0 ? 'text-emerald-700' : 'text-amber-600'}">
+                      ${itemWashers.length > 0
+                        ? `Dibagi ${itemWashers.length} orang → <b>${formatRupiah(perPerson)}</b> / pencuci`
+                        : 'Pilih minimal 1 carwasher untuk layanan ini'}
                     </div>
                   </div>
                 ` : ''}
@@ -4711,352 +4745,365 @@
           }).join('')}
         </div>
 
-        <div class="pt-2 border-t border-slate-100 space-y-2.5 text-xs">
-          <div class="flex items-center justify-between">
-            <span class="font-bold text-slate-600">Metode Pembayaran</span>
-            <div class="inline-flex bg-slate-100 p-1 rounded-xl">
-              ${['Cash', 'Transfer', 'QRIS'].map(m => `
-                <button
-                  type="button"
-                  onclick="appState.cart.paymentMethod = '${m}'; syncCashWithCartTotal(true); saveState(false); renderCartModalContent();"
-                  class="px-3 py-1 rounded-lg font-bold transition-all ${
-                    cart.paymentMethod === m ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'
-                  }"
-                >${m}</button>
-              `).join('')}
-            </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div class="${hasCarwashService ? '' : 'sm:col-span-2'}">
+            <label class="block font-bold text-slate-600 mb-1">Nama Pelanggan</label>
+            <input type="text" value="${escapeHtml(appState.cart.customer)}" oninput="appState.cart.customer = this.value; saveState(false);" placeholder="Pelanggan Umum" class="w-full px-3 py-1.5 rounded-xl font-semibold bg-white text-slate-900" />
           </div>
+          ${hasCarwashService ? `
+            <div>
+              <label class="block font-bold text-slate-600 mb-1">Merek / Tipe Mobil</label>
+              <input
+                type="text"
+                list="carBrandDatalist"
+                value="${escapeHtml(appState.cart.carBrand || '')}"
+                oninput="appState.cart.carBrand = this.value; saveState(false);"
+                placeholder="Cth: Toyota Innova, Honda Brio..."
+                class="w-full px-3 py-1.5 rounded-xl font-semibold bg-white text-slate-900"
+              />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block font-bold text-slate-600 mb-1">Plat Nomor (Opsional — Default: Umum)</label>
+              <input type="text" value="${escapeHtml(appState.cart.plateNumber)}" oninput="appState.cart.plateNumber = this.value; saveState(false);" placeholder="Kosongkan untuk Umum (atau ketik BM 1234 XX)" class="w-full px-3 py-1.5 rounded-xl font-semibold uppercase bg-white text-slate-900" />
+            </div>
+          ` : ''}
+        </div>
 
-          ${cart.paymentMethod === 'Cash' ? `
-            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+        <div class="space-y-2 text-xs">
+          <label class="block font-bold text-slate-600">Metode Pembayaran</label>
+          <div class="grid grid-cols-3 gap-2">
+            ${['Cash', 'Transfer', 'QRIS'].map(m => `
+              <button
+                type="button"
+                onclick="selectCartPaymentMethod('${m}')"
+                class="py-2 rounded-xl font-extrabold border ${
+                  appState.cart.paymentMethod === m
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-600 border-slate-200'
+                }"
+              >
+                ${m}
+              </button>
+            `).join('')}
+          </div>
+          ${appState.cart.paymentMethod === 'Cash' ? `
+            <div class="pt-1 space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <label class="font-bold text-slate-700">Uang Tunai Diterima (Rp)</label>
-                <div class="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onclick="setCartCashEstimate(${total}, 'Uang Pas')"
-                    class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-brandIndigo text-brandIndigo hover:text-white text-[11px] font-extrabold transition-colors"
-                  >
-                    Uang Pas
-                  </button>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1000"
-                    value="${cashReceived}"
-                    oninput="appState.cart.cashReceived = Math.max(0, Number(this.value) || 0); appState.cart.cashManuallyEdited = true; saveState(false); renderCartModalContent();"
-                    class="w-36 px-3 py-1.5 rounded-xl text-right font-extrabold bg-white text-slate-900"
-                  />
+                <label class="font-bold text-slate-600">Nominal Tunai Diterima (Rp)</label>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="setQuickCashAmount(${total})" class="px-2 py-0.5 rounded-md bg-indigo-50 text-brandIndigo text-[11px] font-bold">Uang Pas</button>
+                  <button type="button" onclick="setQuickCashAmount(50000)" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">50rb</button>
+                  <button type="button" onclick="setQuickCashAmount(100000)" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">100rb</button>
                 </div>
               </div>
-
-              <div class="space-y-1">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Estimasi Pembayaran Tunai</div>
-                <div class="flex flex-wrap gap-1.5">
-                  ${estimateChips.map(chip => {
-                    const isSelected = cashReceived === chip.amount;
-                    return `
-                      <button
-                        type="button"
-                        onclick="setCartCashEstimate(${chip.amount}, '${escapeJsAttr(chip.label)}')"
-                        class="px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all ${
-                          isSelected
-                            ? 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-white hover:bg-indigo-50 text-slate-700 hover:text-brandIndigo border-slate-200 hover:border-brandIndigo/50'
-                        }"
-                      >
-                        ${escapeHtml(chip.label)} • ${formatRupiah(chip.amount)}
-                      </button>
-                    `;
-                  }).join('')}
-                </div>
-              </div>
-
-              <div class="flex items-center justify-between pt-1 border-t border-slate-200/70">
-                <span class="font-bold ${isCashShort ? 'text-rose-600' : 'text-slate-600'}">
-                  ${isCashShort ? 'Kurang Bayar' : 'Estimasi Kembalian'}
-                </span>
-                <span class="font-extrabold ${isCashShort ? 'text-rose-600' : 'text-emerald-600'}">
-                  ${isCashShort ? `-${formatRupiah(cashDiff)}` : formatRupiah(cashDiff)}
-                </span>
+              <input
+                type="number"
+                min="0"
+                value="${cashVal}"
+                oninput="onCartCashInput(this.value)"
+                class="w-full px-3 py-2 rounded-xl text-sm font-extrabold bg-white text-slate-900"
+              />
+              <div id="cartCashStatusBox" class="p-2.5 rounded-xl ${shortVal > 0 ? 'bg-rose-50 border border-rose-200 text-rose-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'} flex items-center justify-between font-bold">
+                <span>${shortVal > 0 ? 'Kekurangan Tunai:' : 'Kembalian Pelanggan:'}</span>
+                <span class="text-sm font-extrabold">${formatRupiah(shortVal > 0 ? shortVal : changeVal)}</span>
               </div>
             </div>
           ` : ''}
+        </div>
 
-          <div class="flex items-center justify-between pt-1">
-            <span class="text-sm font-extrabold text-slate-900">Total Tagihan</span>
-            <span class="text-lg font-extrabold text-brandIndigo">${formatRupiah(total)}</span>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400">Total Tagihan</div>
+            <div class="text-lg font-extrabold text-slate-900">${formatRupiah(total)}</div>
           </div>
-
-          ${hasWash && carwashers.length === 0 ? `
-            <div class="p-2.5 rounded-xl bg-rose-50 text-rose-600 font-bold text-[11px]">
-              Tambahkan pegawai Carwasher terlebih dahulu di menu Data Pegawai.
-            </div>
-          ` : ''}
-
-          <button
-            type="button"
-            onclick="processCheckout()"
-            ${cart.items.length === 0 || isCashShort ? 'disabled' : ''}
-            class="w-full py-3 rounded-xl bg-brandIndigo hover:bg-brandIndigoDark disabled:opacity-40 text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-floating"
-          >
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
-            <span>${isCashShort ? 'Uang Tunai Kurang' : 'Proses Pembayaran & Cetak Struk'}</span>
+          <button type="button" onclick="processCheckout()" class="px-5 py-2.5 rounded-xl bg-brandIndigo hover:bg-brandIndigoDark text-white text-xs font-extrabold shadow-sm">
+            Proses Pembayaran
           </button>
         </div>
       `;
+    }
+
+    function selectCartPaymentMethod(method) {
+      appState.cart.paymentMethod = method;
+      if (method === 'Cash') {
+        appState.cart.cashManuallyEdited = false;
+        syncCashWithCartTotal(true);
+      }
+      saveState(false);
+      renderCartModalBody();
+      refreshIcons();
+    }
+
+    function setQuickCashAmount(amount) {
+      appState.cart.cashReceived = Math.max(0, Number(amount) || 0);
+      appState.cart.cashManuallyEdited = (appState.cart.cashReceived !== getCartTotalAmount());
+      saveState(false);
+      renderCartModalBody();
+      refreshIcons();
+    }
+
+    function onCartCashInput(rawVal) {
+      const total = getCartTotalAmount();
+      const val = Math.max(0, Number(rawVal) || 0);
+      appState.cart.cashReceived = val;
+      appState.cart.cashManuallyEdited = true;
+      saveState(false);
+
+      const statusBox = document.getElementById('cartCashStatusBox');
+      if (statusBox) {
+        const shortVal = Math.max(0, total - val);
+        const changeVal = Math.max(0, val - total);
+        statusBox.className = `p-2.5 rounded-xl ${shortVal > 0 ? 'bg-rose-50 border border-rose-200 text-rose-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'} flex items-center justify-between font-bold`;
+        statusBox.innerHTML = `
+          <span>${shortVal > 0 ? 'Kekurangan Tunai:' : 'Kembalian Pelanggan:'}</span>
+          <span class="text-sm font-extrabold">${formatRupiah(shortVal > 0 ? shortVal : changeVal)}</span>
+        `;
+      }
+    }
+
+    function updateCartQty(idx, delta) {
+      const item = appState.cart.items[idx];
+      if (!item || item.carpetOrderId) return;
+      item.qty += delta;
+      if (item.qty <= 0) appState.cart.items.splice(idx, 1);
+      syncCashWithCartTotal(false);
+      saveState(false);
+      updateCartCounters();
+      renderCartModalBody();
+      refreshIcons();
+    }
+
+    function removeCartItem(idx) {
+      appState.cart.items.splice(idx, 1);
+      syncCashWithCartTotal(false);
+      saveState(false);
+      updateCartCounters();
+      renderCartModalBody();
       refreshIcons();
     }
 
     function processCheckout() {
       try {
         SecureBackendGateway.assertAuthorized(false);
-        const built = SecureBackendGateway.validateAndBuildTransaction({
-          ...appState.cart,
-          items: cloneObj(appState.cart.items),
-        });
+
+        const carpetItems = (appState.cart.items || []).filter(it => Boolean(it.carpetOrderId));
+        for (const cIt of carpetItems) {
+          const ticket = (appState.carpetOrders || []).find(o => o.id === cIt.carpetOrderId);
+          if (!ticket) {
+            throw new Error(`Tiket antrean karpet ${cIt.carpetOrderId} tidak ditemukan!`);
+          }
+          if (ticket.status === 'LUNAS') {
+            throw new Error(`Tiket karpet ${ticket.id} sudah berstatus LUNAS!`);
+          }
+          if (ticket.status !== 'SIAP_DIAMBIL') {
+            throw new Error(`Karpet ${ticket.id} belum berstatus "Siap Diambil". Tandai selesai terlebih dahulu di Antrean Karpet!`);
+          }
+        }
+
+        const validated = SecureBackendGateway.validateAndBuildTransaction(appState.cart);
+
+        if (validated.carBrand) {
+          registerCarBrandInMaster(validated.carBrand);
+        }
 
         const dateStr = getSystemDateStr();
         const timeStr = getSystemTimeStr();
         const seq = String(appState.transactions.length + 1).padStart(3, '0');
-        const trxId = `TRX-${dateStr.replace(/-/g, '')}-${seq}`;
-
-        if (built.carBrand) {
-          registerCarBrandInMaster(built.carBrand);
-        }
+        const newTrxId = `TRX-${dateStr.replace(/-/g, '')}-${seq}`;
 
         const newTrx = {
-          id: trxId,
+          id: newTrxId,
           date: dateStr,
           time: timeStr,
-          customer: built.customer,
-          carBrand: built.carBrand,
-          plateNumber: built.plateNumber,
-          paymentMethod: built.paymentMethod,
-          cashReceived: built.cashReceived,
-          cashChange: built.cashChange,
-          items: built.items,
+          customer: validated.customer,
+          carBrand: validated.carBrand,
+          plateNumber: validated.plateNumber,
+          paymentMethod: validated.paymentMethod,
+          cashReceived: validated.cashReceived,
+          cashChange: validated.cashChange,
+          items: validated.items,
         };
 
         appState.transactions.unshift(newTrx);
 
-        (built.items || []).forEach(it => {
+        // Tandai tiket karpet menjadi LUNAS jika berasal dari Antrean Karpet
+        validated.items.forEach(it => {
           if (it.carpetOrderId) {
-            const ord = (appState.carpetOrders || []).find(o => o.id === it.carpetOrderId);
-            if (ord) {
-              ord.status = 'LUNAS';
-              ord.paidTrxId = trxId;
+            const ticket = (appState.carpetOrders || []).find(o => o.id === it.carpetOrderId);
+            if (ticket) {
+              ticket.status = 'LUNAS';
+              ticket.paidTrxId = newTrxId;
             }
           }
         });
 
-        appState.lastCompletedTrxId = trxId;
-
-        appState.cart.items = [];
-        appState.cart.customer = '';
-        appState.cart.carBrand = '';
-        appState.cart.plateNumber = '';
-        appState.cart.paymentMethod = 'Cash';
-        appState.cart.cashReceived = 0;
-        appState.cart.cashManuallyEdited = false;
-
+        appState.lastCompletedTrxId = newTrx.id;
+        appState.cart = {
+          customer: '',
+          carBrand: '',
+          plateNumber: '',
+          paymentMethod: 'Cash',
+          cashReceived: 0,
+          cashManuallyEdited: false,
+          items: [],
+        };
         saveState(true);
-        populateCarBrandDatalist();
-        updateCartCounters();
         closeCartModal();
         renderAll();
-        openReceiptModal(trxId, { justSaved: true });
+        openReceiptModal(newTrx.id, true);
       } catch (err) {
         showToast(err.message, 'error');
       }
     }
 
-    // =========================================================================
-    // 10. STRUK THERMAL (58MM / 80MM) & KONEKSI BLUETOOTH PRINTER
-    // =========================================================================
-    function applyThermalPaperStyle() {
-      const width = appState.settings.thermalPrinter?.paperWidth || '58mm';
-      const is80 = width === '80mm';
-      const styleTag = document.getElementById('thermalPrintDynamicStyle');
-      const statusLabel = document.getElementById('receiptPrinterStatusLabel');
-      if (statusLabel) {
-        const btName = appState.settings.thermalPrinter?.btDeviceName;
-        statusLabel.textContent = `Kertas ${width} • ${btName ? `BT: ${btName}` : 'Siap Cetak'}`;
-      }
-      if (!styleTag) return;
-
-      if (is80) {
-        styleTag.textContent = `
-          @media print {
-            @page { size: 80mm auto; margin: 0mm; }
-            #receiptPrintArea { width: 76mm !important; font-size: 11px !important; line-height: 1.35 !important; }
+    function applyThermalPrintPageStyle(paperWidth) {
+      const styleEl = document.getElementById('thermalPrintDynamicStyle');
+      if (!styleEl) return;
+      const is80 = paperWidth === '80mm';
+      const pageMm = is80 ? '80mm' : '58mm';
+      const contentMm = is80 ? '72mm' : '48mm';
+      const fontPx = is80 ? '11.5px' : '10px';
+      styleEl.textContent = `
+        @media print {
+          @page {
+            size: ${pageMm} auto;
+            margin: 0mm;
           }
-        `;
-      } else {
-        styleTag.textContent = `
-          @media print {
-            @page { size: 58mm auto; margin: 0mm; }
-            #receiptPrintArea { width: 52mm !important; font-size: 9.5px !important; line-height: 1.28 !important; }
+          #receiptPrintArea {
+            width: ${contentMm} !important;
+            max-width: ${contentMm} !important;
+            font-size: ${fontPx} !important;
+            line-height: 1.35 !important;
           }
-        `;
-      }
+        }
+      `;
     }
 
-    function buildThermalReceiptHtml(trx, isSample = false) {
-      const tp = appState.settings.thermalPrinter || {};
-      const branding = getAppBranding();
-      const width = tp.paperWidth || '58mm';
-      const storeName = tp.storeName || branding.appName || 'iZZiLife POS & Carwash';
-      const storeSub = tp.storeSubtitle || branding.appSubtitle || '';
-      const storeAddr = tp.storeAddress || '';
-      const storePhone = tp.storePhone || '';
-      const footerNote = tp.receiptFooter || 'Terima kasih atas kunjungan Anda!';
-      const logoSrc = tp.logoDataUrl || branding.logoDataUrl || '';
+    function buildThermalReceiptHtml(trx, tp) {
       const m = calculateTrxMetrics(trx);
+      const paperWidth = tp.paperWidth === '80mm' ? '80mm' : '58mm';
+      const widthClass = paperWidth === '80mm' ? 'max-w-[300px]' : 'max-w-[225px]';
       const isCarpetOnly = (trx.items || []).length > 0 && (trx.items || []).every(
         it => Boolean(it.carpetOrderId) || isCarpetItem(it)
       );
-      const vehicleSummary = isCarpetOnly
-        ? 'Layanan Cuci Karpet'
-        : [trx.carBrand, formatPlateLabel(trx.plateNumber)].filter(Boolean).join(' • ');
+      const carLine = isCarpetOnly ? 'Cuci Karpet' : [trx.carBrand, formatPlateLabel(trx.plateNumber)].filter(Boolean).join(' • ');
 
       return `
-        <div class="thermal-receipt-sheet ${width === '80mm' ? 'max-w-[300px]' : 'max-w-[235px]'} mx-auto text-slate-900">
-          ${logoSrc ? `
-            <div class="flex justify-center mb-1.5">
-              <img src="${logoSrc}" alt="Logo" class="max-h-11 max-w-[110px] object-contain" />
-            </div>
-          ` : ''}
-          <div class="text-center border-b border-dashed border-slate-400 pb-2">
-            <div class="font-extrabold text-sm tracking-tight">${escapeHtml(storeName)}</div>
-            ${storeSub ? `<div class="text-[10px] text-slate-600">${escapeHtml(storeSub)}</div>` : ''}
-            ${storeAddr ? `<div class="text-[10px] text-slate-600">${escapeHtml(storeAddr)}</div>` : ''}
-            ${storePhone ? `<div class="text-[10px] text-slate-600">Telp/WA: ${escapeHtml(storePhone)}</div>` : ''}
-            ${isSample ? `<div class="mt-1 text-[10px] font-extrabold uppercase">[ TEST CETAK STRUK ]</div>` : ''}
+        <div class="thermal-receipt-sheet ${widthClass} mx-auto text-[11px] leading-snug text-slate-900">
+          <div class="text-center border-b border-dashed border-slate-400 pb-2 mb-2">
+            ${tp.logoDataUrl ? `<img src="${tp.logoDataUrl}" alt="Logo" class="h-10 mx-auto mb-1 object-contain" />` : ''}
+            <div class="font-extrabold text-sm tracking-tight">${escapeHtml(tp.storeName || 'iZZiLife POS & Carwash')}</div>
+            ${tp.storeSubtitle ? `<div class="text-[10px]">${escapeHtml(tp.storeSubtitle)}</div>` : ''}
+            ${tp.storeAddress ? `<div class="text-[10px]">${escapeHtml(tp.storeAddress)}</div>` : ''}
+            ${tp.storePhone ? `<div class="text-[10px]">Telp: ${escapeHtml(tp.storePhone)}</div>` : ''}
           </div>
 
-          <div class="py-1.5 border-b border-dashed border-slate-400 text-[10px] space-y-0.5">
-            <div>No: <b>${escapeHtml(trx.id)}</b></div>
-            <div>Tgl: ${escapeHtml(trx.date)} ${escapeHtml(trx.time)}</div>
-            <div>Plg: ${escapeHtml(trx.customer)}</div>
-            ${vehicleSummary ? `<div>Ket: ${escapeHtml(vehicleSummary)}</div>` : ''}
-            <div>Bayar: <b>${escapeHtml(trx.paymentMethod)}</b></div>
+          <div class="space-y-0.5 text-[10px] border-b border-dashed border-slate-400 pb-2 mb-2">
+            <div class="flex justify-between"><span>No. Trx:</span><b>${escapeHtml(trx.id)}</b></div>
+            <div class="flex justify-between"><span>Waktu:</span><span>${escapeHtml(trx.date)} ${escapeHtml(trx.time)}</span></div>
+            <div class="flex justify-between"><span>Pelanggan:</span><span>${escapeHtml(trx.customer)}</span></div>
+            <div class="flex justify-between"><span>Keterangan:</span><span>${escapeHtml(carLine)}</span></div>
           </div>
 
-          <div class="py-1.5 border-b border-dashed border-slate-400 space-y-1.5 text-[10px]">
-            ${trx.items.map(i => {
-              const wNames = isWashServiceCategory(i.category)
-                ? (i.washerIds || []).map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ')
-                : '';
-              return `
-                <div>
-                  <div class="flex justify-between font-bold">
-                    <span>${i.qty}x ${escapeHtml(i.name)}</span>
-                    <span>${formatRupiah(i.price * i.qty)}</span>
-                  </div>
-                  ${wNames ? `<div class="text-[9px] text-slate-600">Washer: ${escapeHtml(wNames)}</div>` : ''}
+          <div class="space-y-1.5 border-b border-dashed border-slate-400 pb-2 mb-2">
+            ${trx.items.map(i => `
+              <div>
+                <div class="font-bold">${escapeHtml(i.name)}</div>
+                <div class="flex justify-between text-[10px]">
+                  <span>${i.qty} x ${formatRupiah(i.price)}</span>
+                  <b>${formatRupiah(i.price * i.qty)}</b>
                 </div>
-              `;
-            }).join('')}
+              </div>
+            `).join('')}
           </div>
 
-          <div class="pt-1.5 space-y-0.5 text-[11px]">
+          <div class="space-y-0.5 text-[11px] border-b border-dashed border-slate-400 pb-2 mb-2">
             <div class="flex justify-between font-extrabold text-xs">
               <span>TOTAL</span>
               <span>${formatRupiah(m.grandTotal)}</span>
             </div>
+            <div class="flex justify-between text-[10px]">
+              <span>Metode (${escapeHtml(trx.paymentMethod)})</span>
+              <span>${formatRupiah(trx.cashReceived || m.grandTotal)}</span>
+            </div>
             ${trx.paymentMethod === 'Cash' ? `
               <div class="flex justify-between text-[10px]">
-                <span>Tunai</span>
-                <span>${formatRupiah(trx.cashReceived)}</span>
-              </div>
-              <div class="flex justify-between text-[10px] font-bold">
                 <span>Kembali</span>
-                <span>${formatRupiah(trx.cashChange)}</span>
+                <span>${formatRupiah(trx.cashChange || 0)}</span>
               </div>
             ` : ''}
           </div>
 
-          <div class="text-center text-[10px] text-slate-600 pt-2 mt-1.5 border-t border-dashed border-slate-400">
-            ${escapeHtml(footerNote)}
+          <div class="text-center text-[10px] pt-0.5">
+            <div>${escapeHtml(tp.receiptFooter || 'Terima kasih atas kunjungan Anda!')}</div>
           </div>
         </div>
       `;
     }
 
-    function openReceiptModal(trxId, opts = {}) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canReprintReceipt');
-        const trx = appState.transactions.find(t => t.id === trxId);
-        if (!trx) return showToast('Transaksi tidak ditemukan', 'error');
+    function openReceiptModal(trxId, justPaid = false) {
+      const trx = appState.transactions.find(t => t.id === trxId);
+      if (!trx) return;
+      const tp = appState.settings.thermalPrinter || {};
+      const paperWidth = tp.paperWidth === '80mm' ? '80mm' : '58mm';
+      applyThermalPrintPageStyle(paperWidth);
 
-        applyThermalPaperStyle();
-        const banner = document.getElementById('receiptSavedBanner');
-        const bannerSub = document.getElementById('receiptSavedBannerSub');
+      const banner = document.getElementById('receiptSavedBanner');
+      const bannerSub = document.getElementById('receiptSavedBannerSub');
+      const footerBox = document.getElementById('receiptModalFooterActions');
+      const m = calculateTrxMetrics(trx);
+
+      if (justPaid) {
         if (banner) {
-          if (opts.justSaved) {
-            const m = calculateTrxMetrics(trx);
-            banner.classList.remove('hidden');
-            banner.classList.add('flex');
-            if (bannerSub) {
-              bannerSub.textContent = `${trx.id} • Total ${formatRupiah(m.grandTotal)} (${trx.paymentMethod}) tersimpan.`;
-            }
-          } else {
-            banner.classList.add('hidden');
-            banner.classList.remove('flex');
-          }
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
         }
-
-        const footerActions = document.getElementById('receiptModalFooterActions');
-        if (footerActions) {
-          footerActions.innerHTML = `
-            <button onclick="closeReceiptModal()" class="py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50">
-              Tutup
+        if (bannerSub) {
+          bannerSub.textContent = `${trx.id} • Total ${formatRupiah(m.grandTotal)} (${trx.paymentMethod}) telah tersimpan.`;
+        }
+        if (footerBox) {
+          footerBox.innerHTML = `
+            <button type="button" onclick="startNewTransactionFromReceipt()" class="py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-extrabold text-slate-700 flex items-center justify-center gap-1.5">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-brandIndigo"></i>
+              <span>Transaksi Baru</span>
             </button>
-            <button onclick="printReceiptAction()" class="py-2.5 rounded-xl bg-brandIndigo text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
+            <button type="button" onclick="printReceiptAction()" class="py-2.5 px-3 rounded-xl bg-brandIndigo hover:bg-brandIndigoDark text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
               <i data-lucide="printer" class="w-4 h-4"></i>
-              <span>Cetak Thermal</span>
+              <span>Cetak Struk</span>
             </button>
           `;
         }
-
-        document.getElementById('receiptPrintArea').innerHTML = buildThermalReceiptHtml(trx, false);
-        const modal = document.getElementById('receiptModal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        refreshIcons();
-      } catch (err) {
-        showToast(err.message, 'error');
+      } else {
+        if (banner) {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+        }
+        if (footerBox) {
+          footerBox.innerHTML = `
+            <button type="button" onclick="closeReceiptModal()" class="py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50">
+              Tutup
+            </button>
+            <button type="button" onclick="printReceiptAction()" class="py-2.5 px-3 rounded-xl bg-brandIndigo hover:bg-brandIndigoDark text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              <span>Cetak Struk</span>
+            </button>
+          `;
+        }
       }
-    }
 
-    function testPrintSampleReceipt() {
-      if (!isOwner()) return;
-      const sampleTrx = {
-        id: 'TRX-SAMPLE-001',
-        date: getSystemDateStr(),
-        time: getSystemTimeStr(),
-        customer: 'Pelanggan Uji Coba',
-        carBrand: 'Toyota Avanza',
-        plateNumber: 'BM 1234 XX',
-        paymentMethod: 'Cash',
-        cashReceived: 100000,
-        cashChange: 20000,
-        items: [
-          { name: 'Cuci + Wax & Semir Ban', category: 'CARWASH', price: 80000, qty: 1, washerIds: [getCarwashers()[0]?.id].filter(Boolean) },
-        ],
-      };
-      applyThermalPaperStyle();
-      const banner = document.getElementById('receiptSavedBanner');
-      if (banner) {
-        banner.classList.add('hidden');
-        banner.classList.remove('flex');
-      }
-      document.getElementById('receiptPrintArea').innerHTML = buildThermalReceiptHtml(sampleTrx, true);
+      const btStatus = tp.btConnected ? `Bluetooth: ${tp.btDeviceName}` : 'Siap Cetak Browser / USB / BT';
+      document.getElementById('receiptPrinterStatusLabel').textContent = `Kertas ${paperWidth} • ${btStatus}`;
+      document.getElementById('receiptPrintArea').innerHTML = buildThermalReceiptHtml(trx, tp);
+
       const modal = document.getElementById('receiptModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
       refreshIcons();
+    }
+
+    function startNewTransactionFromReceipt() {
+      closeReceiptModal();
+      navigateTo('pos', { subView: 'CATALOG' });
     }
 
     function closeReceiptModal() {
@@ -5065,122 +5112,77 @@
       modal.classList.remove('flex');
     }
 
-    async function sendEscPosViaBluetooth(trx) {
-      if (!activeBluetoothDevice || !activeBluetoothDevice.gatt) return false;
-      try {
-        if (!activeBluetoothDevice.gatt.connected) {
-          await activeBluetoothDevice.gatt.connect();
-        }
-        const services = await activeBluetoothDevice.gatt.getPrimaryServices();
-        let targetChar = null;
-        for (const svc of services) {
-          const chars = await svc.getCharacteristics();
-          for (const ch of chars) {
-            if (ch.properties.write || ch.properties.writeWithoutResponse) {
-              targetChar = ch;
-              break;
-            }
-          }
-          if (targetChar) break;
-        }
-        if (!targetChar) return false;
-
-        const tp = appState.settings.thermalPrinter || {};
-        const branding = getAppBranding();
-        const storeName = tp.storeName || branding.appName || 'iZZiLife POS';
-        const m = calculateTrxMetrics(trx);
-        const lines = [
-          storeName,
-          '--------------------------------',
-          `No: ${trx.id}`,
-          `Tgl: ${trx.date} ${trx.time}`,
-          `Plg: ${trx.customer}`,
-          ...(trx.carBrand ? [`Mobil: ${trx.carBrand}`] : []),
-          ...(trx.plateNumber && trx.plateNumber !== 'Umum' ? [`Plat: ${trx.plateNumber}`] : []),
-          '--------------------------------',
-          ...trx.items.map(i => `${i.qty}x ${i.name} = ${formatRupiah(i.price * i.qty)}`),
-          '--------------------------------',
-          `TOTAL: ${formatRupiah(m.grandTotal)}`,
-          `Bayar (${trx.paymentMethod}): ${formatRupiah(trx.cashReceived || m.grandTotal)}`,
-          ...(trx.paymentMethod === 'Cash' ? [`Kembali: ${formatRupiah(trx.cashChange || 0)}`] : []),
-          '--------------------------------',
-          tp.receiptFooter || 'Terima kasih!',
-          '\n\n',
-        ].join('\n');
-
-        const encoder = new TextEncoder();
-        const bytes = encoder.encode('\x1B\x40' + lines);
-        const chunkSize = 180;
-        for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-          const chunk = bytes.slice(offset, offset + chunkSize);
-          if (targetChar.properties.writeWithoutResponse) {
-            await targetChar.writeValueWithoutResponse(chunk);
-          } else {
-            await targetChar.writeValue(chunk);
-          }
-        }
-        return true;
-      } catch (e) {
-        return false;
-      }
-    }
-
-    async function printReceiptAction() {
-      applyThermalPaperStyle();
-      const targetTrx = appState.transactions.find(t => t.id === appState.lastCompletedTrxId) || appState.transactions[0];
-      if (appState.settings.thermalPrinter?.btConnected && activeBluetoothDevice && targetTrx) {
-        const sent = await sendEscPosViaBluetooth(targetTrx);
-        if (sent) {
-          showToast(`Struk terkirim ke printer Bluetooth (${appState.settings.thermalPrinter.btDeviceName})!`);
-          return;
-        }
-      }
-      window.print();
+    function printReceiptAction() {
+      const tp = appState.settings.thermalPrinter || {};
+      applyThermalPrintPageStyle(tp.paperWidth === '80mm' ? '80mm' : '58mm');
+      setTimeout(() => {
+        window.print();
+      }, 60);
     }
 
     async function checkBluetoothPrinterConnection() {
-      if (!isOwner()) return;
       if (!navigator.bluetooth) {
-        showToast('Browser ini tidak mendukung Web Bluetooth langsung. Gunakan dialog cetak printer 58mm/80mm.', 'warning');
+        showToast('Browser tidak mendukung Web Bluetooth langsung. Gunakan dialog Cetak Struk standar.', 'warning');
         return;
       }
       try {
-        showToast('Mencari perangkat Printer Thermal Bluetooth...');
+        showToast('Mencari perangkat printer Bluetooth...');
         const device = await navigator.bluetooth.requestDevice({
           acceptAllDevices: true,
-          optionalServices: [
-            '000018f0-0000-1000-8000-00805f9b34fb',
-            'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
-            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-          ],
+          optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb']
         });
         activeBluetoothDevice = device;
-        if (device.gatt) {
-          await device.gatt.connect();
-        }
         appState.settings.thermalPrinter.btDeviceName = device.name || 'Printer Thermal BT';
         appState.settings.thermalPrinter.btConnected = true;
         saveState(false);
         renderAll();
-        showToast(`Terhubung ke printer Bluetooth: ${appState.settings.thermalPrinter.btDeviceName}`);
+        showToast(`Printer terhubung: ${appState.settings.thermalPrinter.btDeviceName}`);
       } catch (err) {
-        appState.settings.thermalPrinter.btConnected = false;
-        saveState(false);
-        renderAll();
-        showToast(`Koneksi Bluetooth dibatalkan / gagal: ${err.message}`, 'warning');
+        showToast('Pencarian Bluetooth dibatalkan atau printer belum dipasangkan.', 'warning');
       }
     }
 
-    function handleThermalLogoUpload(e) {
+    function saveThermalPrinterSettings(e) {
+      e.preventDefault();
       if (!isOwner()) return;
-      const file = e.target.files?.[0];
+      appState.settings.thermalPrinter = {
+        ...appState.settings.thermalPrinter,
+        storeName: SecureBackendGateway.sanitizeText(document.getElementById('tpStoreName').value, 60) || 'iZZiLife POS',
+        storeSubtitle: SecureBackendGateway.sanitizeText(document.getElementById('tpStoreSub').value, 60),
+        storeAddress: SecureBackendGateway.sanitizeText(document.getElementById('tpStoreAddress').value, 90),
+        storePhone: SecureBackendGateway.sanitizeText(document.getElementById('tpStorePhone').value, 30),
+        paperWidth: document.getElementById('tpPaperWidth').value === '80mm' ? '80mm' : '58mm',
+        receiptFooter: SecureBackendGateway.sanitizeText(document.getElementById('tpFooter').value, 90),
+      };
+      saveState(true);
+      applyThermalPrintPageStyle(appState.settings.thermalPrinter.paperWidth);
+      showToast('Pengaturan printer thermal disimpan!');
+    }
+
+    function handleThermalLogoUpload(event) {
+      if (!isOwner()) return;
+      const file = event.target.files?.[0];
       if (!file) return;
+      if (file.size > 1024 * 1024) {
+        return showToast('Ukuran gambar logo maksimal 1 MB.', 'error');
+      }
       const reader = new FileReader();
-      reader.onload = () => {
-        appState.settings.thermalPrinter.logoDataUrl = String(reader.result || '');
-        saveState(true);
-        renderAll();
-        showToast('Logo struk thermal berhasil diperbarui');
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          const maxW = 240;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          appState.settings.thermalPrinter.logoDataUrl = canvas.toDataURL('image/png', 0.85);
+          saveState(true);
+          renderAll();
+          showToast('Logo struk thermal berhasil diunggah!');
+        };
+        img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
     }
@@ -5190,350 +5192,45 @@
       appState.settings.thermalPrinter.logoDataUrl = '';
       saveState(true);
       renderAll();
-      showToast('Logo struk thermal dihapus');
+      showToast('Logo struk dihapus');
     }
 
-    function saveThermalPrinterSettings(e) {
-      e.preventDefault();
-      if (!isOwner()) return;
-      appState.settings.thermalPrinter = {
-        ...appState.settings.thermalPrinter,
-        storeName: SecureBackendGateway.sanitizeText(document.getElementById('tpStoreName')?.value, 60) || 'iZZiLife POS & Carwash',
-        storeSubtitle: SecureBackendGateway.sanitizeText(document.getElementById('tpStoreSub')?.value, 60),
-        storeAddress: SecureBackendGateway.sanitizeText(document.getElementById('tpStoreAddress')?.value, 100),
-        storePhone: SecureBackendGateway.sanitizeText(document.getElementById('tpStorePhone')?.value, 40),
-        paperWidth: document.getElementById('tpPaperWidth')?.value === '80mm' ? '80mm' : '58mm',
-        receiptFooter: SecureBackendGateway.sanitizeText(document.getElementById('tpFooter')?.value, 100),
+    function openTestThermalReceipt() {
+      const sampleTrx = appState.transactions[0] || {
+        id: 'TRX-TEST-001',
+        date: getSystemDateStr(),
+        time: getSystemTimeStr(),
+        customer: 'Pelanggan Uji Coba',
+        carBrand: 'Toyota Innova Reborn',
+        plateNumber: 'Umum',
+        paymentMethod: 'Cash',
+        cashReceived: 100000,
+        cashChange: 28000,
+        items: [
+          { name: 'Cuci Reguler Mobil (SUV/MPV)', category: 'CARWASH', price: 50000, qty: 1 },
+          { name: 'Es Kopi Susu Gula Aren', category: 'COFFEE', price: 22000, qty: 1 },
+        ],
       };
-      saveState(true);
-      applyThermalPaperStyle();
-      renderAll();
-      showToast('Pengaturan printer thermal berhasil disimpan!');
-    }
-
-    function handleAppBrandingLogoUpload(e) {
-      if (!isOwner()) return;
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        appState.settings.appBranding.logoDataUrl = String(reader.result || '');
-        saveState(true);
-        applyAppBrandingToChrome();
-        renderAll();
-        showToast('Logo aplikasi berhasil diperbarui!');
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function removeAppBrandingLogo() {
-      if (!isOwner()) return;
-      appState.settings.appBranding.logoDataUrl = '';
-      saveState(true);
-      applyAppBrandingToChrome();
-      renderAll();
-      showToast('Logo aplikasi dihapus');
-    }
-
-    function saveAppBrandingSettings(e) {
-      e.preventDefault();
-      if (!isOwner()) return;
-      const appName = SecureBackendGateway.sanitizeText(document.getElementById('appBrandNameInput')?.value, 50) || 'iZZiLife POS';
-      const appSubtitle = SecureBackendGateway.sanitizeText(document.getElementById('appBrandSubtitleInput')?.value, 60) || 'Carwash & Coffee';
-      appState.settings.appBranding = {
-        ...appState.settings.appBranding,
-        appName,
-        appSubtitle,
-      };
-      saveState(true);
-      applyAppBrandingToChrome();
-      renderAll();
-      showToast('Identitas aplikasi berhasil disimpan!');
-    }
-
-    function saveGoogleSheetDatabaseSettings(e) {
-      e.preventDefault();
-      if (!isOwner()) return;
-      const rawUrl = String(document.getElementById('gsWebAppUrl')?.value || '').trim();
-      const rawFeedUrl = String(document.getElementById('gsCarFeedUrl')?.value || '').trim();
-      const autoSync = Boolean(document.getElementById('gsAutoSync')?.checked);
-      const autoCarUpdate = Boolean(document.getElementById('gsAutoCarUpdate')?.checked);
-
-      if (rawUrl && !SecureBackendGateway.isValidHttpsUrl(rawUrl)) {
-        return showToast('URL Google Apps Script harus diawali dengan https://', 'error');
-      }
-      if (rawFeedUrl && !SecureBackendGateway.isValidHttpsUrl(rawFeedUrl)) {
-        return showToast('URL Feed daftar mobil harus diawali dengan https://', 'error');
-      }
-
-      appState.settings.googleSheetSync = {
-        ...appState.settings.googleSheetSync,
-        webAppUrl: rawUrl,
-        carBrandFeedUrl: rawFeedUrl,
-        autoSync,
-        autoUpdateCarBrandsOnBoot: autoCarUpdate,
-      };
-      saveState(false);
-      updateSheetSyncIndicator();
-      renderAll();
-
-      if (rawUrl) {
-        GoogleSheetDatabase.pushToSpreadsheet(false);
-      } else {
-        showToast('Pengaturan database disimpan (Mode Lokal).');
-      }
+      openReceiptModal(sampleTrx.id);
     }
 
     // =========================================================================
-    // 11. EDIT & HAPUS TRANSAKSI RIWAYAT
+    // 10. MODAL RINCIAN PER KARYAWAN & PREVIEW SLIP GAJI PDF
     // =========================================================================
-    let editingTrxId = null;
-    let editingTrxDraft = null;
-
-    function openEditTransactionModal(trxId) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canEditTransaction');
-        const trx = appState.transactions.find(t => t.id === trxId);
-        if (!trx) return;
-        editingTrxId = trxId;
-        editingTrxDraft = cloneObj(normalizeTransaction(trx));
-
-        document.getElementById('editTrxSubtitle').textContent = `${trx.id} • ${trx.date} ${trx.time}`;
-        document.getElementById('editTrxCustomer').value = editingTrxDraft.customer;
-        document.getElementById('editTrxCarBrand').value = editingTrxDraft.carBrand || '';
-        document.getElementById('editTrxPlate').value = formatPlateLabel(editingTrxDraft.plateNumber);
-        document.getElementById('editTrxPayment').value = editingTrxDraft.paymentMethod;
-
-        renderEditTrxItemsList();
-        const modal = document.getElementById('editTransactionModal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        refreshIcons();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    function closeEditTransactionModal() {
-      const modal = document.getElementById('editTransactionModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      editingTrxId = null;
-      editingTrxDraft = null;
-    }
-
-    function renderEditTrxItemsList() {
-      const box = document.getElementById('editTrxItemsList');
-      const sumEl = document.getElementById('editTrxCalculatedSummary');
-      if (!box || !editingTrxDraft) return;
-      const carwashers = getCarwashers();
-
-      box.innerHTML = editingTrxDraft.items.map((it, idx) => {
-        const isWash = isWashServiceCategory(it.category);
-        const catDef = appState.catalog.find(c => c.id === it.itemId);
-        const customAllowed = isCustomPriceItem(catDef, it);
-        const selectedW = it.washerIds || [];
-        return `
-          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <select onchange="changeEditTrxItem(${idx}, this.value)" class="px-2 py-1 rounded-lg font-bold bg-white text-slate-900">
-                ${appState.catalog.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === it.itemId ? 'selected' : ''}>${escapeHtml(c.name)} (${formatRupiah(c.price)})</option>`).join('')}
-                ${it.carpetOrderId ? `<option value="${escapeHtml(it.itemId)}" selected>${escapeHtml(it.name)} (Karpet)</option>` : ''}
-              </select>
-              <div class="flex items-center gap-1.5">
-                ${customAllowed ? `
-                  <input type="number" min="0" step="1000" value="${Number(it.price) || 0}" onchange="changeEditTrxPrice(${idx}, this.value)" class="w-24 px-2 py-1 rounded-lg font-extrabold text-brandIndigo bg-white border border-indigo-200" title="Harga Custom (Rp)" />
-                ` : ''}
-                <span class="text-[11px] text-slate-500">Qty:</span>
-                <input type="number" min="1" value="${it.qty}" onchange="changeEditTrxQty(${idx}, this.value)" class="w-14 px-2 py-1 rounded-lg font-bold text-center bg-white text-slate-900" />
-                ${editingTrxDraft.items.length > 1 ? `<button type="button" onclick="removeEditTrxItem(${idx})" class="text-rose-500 font-bold px-1.5">✕</button>` : ''}
-              </div>
-            </div>
-            ${isWash ? `
-              <div class="flex flex-wrap gap-1">
-                ${carwashers.map(cw => {
-                  const active = selectedW.includes(cw.id);
-                  return `<button type="button" onclick="toggleEditTrxWasher(${idx}, '${escapeJsAttr(cw.id)}')" class="px-2 py-0.5 rounded-lg text-[11px] font-bold border ${active ? 'bg-brandIndigo text-white border-brandIndigo' : 'bg-white text-slate-600 border-slate-200'}">${active ? '✓ ' : ''}${escapeHtml(cw.name)}</button>`;
-                }).join('')}
-              </div>
-            ` : ''}
-          </div>
-        `;
-      }).join('');
-
-      const m = calculateTrxMetrics(editingTrxDraft);
-      if (sumEl) {
-        sumEl.textContent = `Total: ${formatRupiah(m.grandTotal)} • Fee 30%: ${formatRupiah(m.feePool30)}`;
-      }
-    }
-
-    function changeEditTrxItem(idx, newCatId) {
-      const cat = appState.catalog.find(c => c.id === newCatId);
-      if (!cat || !editingTrxDraft.items[idx]) return;
-      const isWash = isWashServiceCategory(cat.category);
-      editingTrxDraft.items[idx] = {
-        ...editingTrxDraft.items[idx],
-        itemId: cat.id,
-        name: cat.name,
-        category: cat.category,
-        price: Number(cat.price),
-        customPrice: isCustomPriceItem(cat),
-        carpetOrderId: null,
-        washerIds: isWash ? (editingTrxDraft.items[idx].washerIds?.length ? editingTrxDraft.items[idx].washerIds : [getCarwashers()[0]?.id].filter(Boolean)) : [],
-      };
-      renderEditTrxItemsList();
-    }
-
-    function changeEditTrxPrice(idx, val) {
-      if (!editingTrxDraft.items[idx]) return;
-      editingTrxDraft.items[idx].price = Math.max(0, Number(val) || 0);
-      renderEditTrxItemsList();
-    }
-
-    function changeEditTrxQty(idx, val) {
-      if (!editingTrxDraft.items[idx]) return;
-      editingTrxDraft.items[idx].qty = Math.max(1, Number(val) || 1);
-      renderEditTrxItemsList();
-    }
-
-    function removeEditTrxItem(idx) {
-      if (editingTrxDraft.items.length <= 1) return;
-      editingTrxDraft.items.splice(idx, 1);
-      renderEditTrxItemsList();
-    }
-
-    function addItemToEditTransaction() {
-      const first = appState.catalog[0];
-      if (!first) return;
-      const isWash = isWashServiceCategory(first.category);
-      editingTrxDraft.items.push({
-        itemId: first.id,
-        name: first.name,
-        category: first.category,
-        price: Number(first.price),
-        customPrice: isCustomPriceItem(first),
-        qty: 1,
-        carpetOrderId: null,
-        washerIds: isWash ? [getCarwashers()[0]?.id].filter(Boolean) : [],
-      });
-      renderEditTrxItemsList();
-    }
-
-    function toggleEditTrxWasher(idx, empId) {
-      const it = editingTrxDraft.items[idx];
-      if (!it || !isWashServiceCategory(it.category)) return;
-      it.washerIds = it.washerIds || [];
-      const pos = it.washerIds.indexOf(empId);
-      if (pos >= 0) it.washerIds.splice(pos, 1);
-      else it.washerIds.push(empId);
-      renderEditTrxItemsList();
-    }
-
-    function saveEditedTransaction(e) {
-      e.preventDefault();
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canEditTransaction');
-        if (!editingTrxId || !editingTrxDraft) return;
-        const idx = appState.transactions.findIndex(t => t.id === editingTrxId);
-        if (idx < 0) return;
-
-        const nextBrand = SecureBackendGateway.sanitizeText(document.getElementById('editTrxCarBrand').value, 60);
-        if (nextBrand) registerCarBrandInMaster(nextBrand);
-
-        const validated = SecureBackendGateway.validateAndBuildTransaction({
-          ...editingTrxDraft,
-          customer: document.getElementById('editTrxCustomer').value,
-          carBrand: nextBrand,
-          plateNumber: document.getElementById('editTrxPlate').value,
-          paymentMethod: document.getElementById('editTrxPayment').value,
-          cashReceived: getCartTotalFromItems(editingTrxDraft.items),
-        });
-
-        const newTotal = calculateTrxMetrics(validated).grandTotal;
-        appState.transactions[idx] = {
-          ...appState.transactions[idx],
-          customer: validated.customer,
-          carBrand: validated.carBrand,
-          plateNumber: validated.plateNumber,
-          paymentMethod: validated.paymentMethod,
-          cashReceived: validated.paymentMethod === 'Cash' ? Math.max(appState.transactions[idx].cashReceived || 0, newTotal) : newTotal,
-          cashChange: validated.paymentMethod === 'Cash' ? Math.max(0, (appState.transactions[idx].cashReceived || newTotal) - newTotal) : 0,
-          items: validated.items,
-        };
-
-        saveState(true);
-        populateCarBrandDatalist();
-        closeEditTransactionModal();
-        renderAll();
-        showToast('Transaksi berhasil diperbarui & fee otomatis dihitung ulang');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    function getCartTotalFromItems(items) {
-      return (items || []).reduce((s, i) => s + (Number(i.price) || 0) * (Number(i.qty) || 1), 0);
-    }
-
-    function deleteTransaction(trxId) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canDeleteTransaction');
-        const targetTrx = appState.transactions.find(t => t.id === trxId);
-        (targetTrx?.items || []).forEach(it => {
-          if (it.carpetOrderId) {
-            const ord = (appState.carpetOrders || []).find(o => o.id === it.carpetOrderId);
-            if (ord && ord.paidTrxId === trxId) {
-              ord.status = 'SIAP_DIAMBIL';
-              ord.paidTrxId = null;
-            }
-          }
-        });
-        appState.transactions = appState.transactions.filter(t => t.id !== trxId);
-        saveState(true);
-        renderAll();
-        showToast('Transaksi dihapus', 'warning');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    // =========================================================================
-    // 12. RINCIAN PER KARYAWAN & PREVIEW SLIP GAJI PDF
-    // =========================================================================
-    let activeDetailEmpId = null;
+    let activeDetailEmpId = 'emp-budi';
     let empDetailDateRange = getDefaultPeriodRange();
-    let activeSlipEmpId = null;
-    let activeSlipRange = getDefaultPeriodRange();
-
-    function updateEmpDetailDateRange(field, val) {
-      empDetailDateRange[field] = val || '';
-      renderEmployeeDetailModalBody();
-    }
-
-    function applyEmpDetailPreset(preset) {
-      empDetailDateRange = getPresetRange(preset);
-      const sIn = document.getElementById('empDetailStartInput');
-      const eIn = document.getElementById('empDetailEndInput');
-      if (sIn) sIn.value = empDetailDateRange.start || '';
-      if (eIn) eIn.value = empDetailDateRange.end || '';
-      renderEmployeeDetailModalBody();
-    }
+    let activeSlipPdfEmpId = 'emp-budi';
+    let activeSlipPdfRange = getDefaultPeriodRange();
 
     function openEmployeeDetailModal(empId, initialRange = null) {
-      activeDetailEmpId = empId;
-      empDetailDateRange = initialRange
-        ? { start: initialRange.start || '', end: initialRange.end || '' }
-        : getDefaultPeriodRange();
+      activeDetailEmpId = empId || appState.employees[0]?.id || 'emp-budi';
+      const srcRange = initialRange || appState.payrollDateRange || getDefaultPeriodRange();
+      empDetailDateRange = { start: srcRange.start || '', end: srcRange.end || '' };
 
-      const sIn = document.getElementById('empDetailStartInput');
-      const eIn = document.getElementById('empDetailEndInput');
-      if (sIn) sIn.value = empDetailDateRange.start || '';
-      if (eIn) eIn.value = empDetailDateRange.end || '';
-
-      renderEmployeeDetailModalBody();
       const modal = document.getElementById('employeeDetailModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      renderEmployeeDetailModal();
       refreshIcons();
     }
 
@@ -5543,87 +5240,90 @@
       modal.classList.remove('flex');
     }
 
-    function renderEmployeeDetailModalBody() {
+    function updateEmpDetailDateRange(field, val) {
+      empDetailDateRange[field] = val;
+      renderEmployeeDetailModal();
+      refreshIcons();
+    }
+
+    function applyEmpDetailPreset(preset) {
+      empDetailDateRange = getPresetRange(preset);
+      renderEmployeeDetailModal();
+      refreshIcons();
+    }
+
+    function renderEmployeeDetailModal() {
       const sum = calculateEmployeeSummary(activeDetailEmpId, empDetailDateRange);
       const emp = sum.employee;
-      const basePay = sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary;
+
       document.getElementById('empDetailModalTitle').textContent = `${emp.name} (${emp.role})`;
+      document.getElementById('empDetailStartInput').value = empDetailDateRange.start || '';
+      document.getElementById('empDetailEndInput').value = empDetailDateRange.end || '';
       document.getElementById('empDetailPeriodLabel').textContent =
         empDetailDateRange.start || empDetailDateRange.end
           ? `Periode: ${empDetailDateRange.start || 'Awal'} s/d ${empDetailDateRange.end || 'Sekarang'}`
           : 'Periode: Semua Tanggal';
 
-      const pillsBox = document.getElementById('empDetailSwitcherPills');
-      if (pillsBox) {
-        pillsBox.innerHTML = appState.employees.map(rawE => {
-          const e = normalizeEmployee(rawE);
-          const active = e.id === emp.id;
-          return `
-            <button
-              type="button"
-              onclick="openEmployeeDetailModal('${escapeJsAttr(e.id)}', empDetailDateRange)"
-              class="px-3 py-1 rounded-xl text-xs font-bold border transition-all ${
-                active
-                  ? 'bg-brandIndigo text-white border-brandIndigo'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-brandIndigo'
-              }"
-            >
-              ${escapeHtml(e.name)} (${escapeHtml(e.role)})
-            </button>
-          `;
-        }).join('');
-      }
+      document.getElementById('empDetailSwitcherPills').innerHTML = appState.employees.map(rawE => {
+        const e = normalizeEmployee(rawE);
+        return `
+          <button
+            onclick="activeDetailEmpId = '${escapeJsAttr(e.id)}'; renderEmployeeDetailModal(); refreshIcons();"
+            class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+              e.id === activeDetailEmpId
+                ? 'bg-brandIndigo text-white border-brandIndigo'
+                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-white'
+            }"
+          >
+            ${escapeHtml(e.name)} (${escapeHtml(e.role)})
+          </button>
+        `;
+      }).join('');
 
       document.getElementById('empDetailModalBody').innerHTML = `
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
           <div class="p-3 rounded-2xl bg-indigo-50/70 border border-indigo-100">
-            <div class="text-slate-500 font-bold">${sum.isCarwasher ? 'Fee Cuci (30%)' : 'Gaji Fix'}</div>
-            <div class="text-sm font-extrabold text-brandIndigo mt-0.5">${formatRupiah(basePay)}</div>
+            <div class="text-indigo-500 font-bold">${sum.isCarwasher ? 'Fee Cuci (30%)' : 'Gaji Pokok / Fix'}</div>
+            <div class="text-sm font-extrabold text-slate-900 mt-0.5">${formatRupiah(sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary)}</div>
           </div>
           <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-100">
-            <div class="text-slate-500 font-bold">Tambahan Makan</div>
-            <div class="text-sm font-extrabold text-emerald-600 mt-0.5">+${formatRupiah(sum.totalMealAdded)}</div>
+            <div class="text-emerald-600 font-bold">Uang Makan (+)</div>
+            <div class="text-sm font-extrabold text-emerald-700 mt-0.5">+${formatRupiah(sum.totalMealAdded)}</div>
           </div>
           <div class="p-3 rounded-2xl bg-rose-50/70 border border-rose-100">
-            <div class="text-slate-500 font-bold">Potongan Kasbon</div>
+            <div class="text-rose-500 font-bold">Kasbon (-)</div>
             <div class="text-sm font-extrabold text-rose-600 mt-0.5">-${formatRupiah(sum.totalKasbon)}</div>
           </div>
           <div class="p-3 rounded-2xl bg-slate-900 text-white">
             <div class="text-slate-300 font-bold">Gaji Bersih</div>
-            <div class="text-sm font-extrabold mt-0.5">${formatRupiah(sum.netSalary)}</div>
+            <div class="text-sm font-extrabold text-white mt-0.5">${formatRupiah(sum.netSalary)}</div>
           </div>
         </div>
 
         ${sum.isCarwasher ? `
-          <div class="space-y-2 text-xs">
-            <h4 class="font-extrabold text-slate-800">Rincian Pekerjaan Cuci (${sum.jobs.length} layanan)</h4>
+          <div class="space-y-2">
+            <h4 class="text-xs font-extrabold text-slate-800">Rincian Layanan Cuci Mobil & Karpet (${sum.jobs.length} Item)</h4>
             <div class="overflow-x-auto border border-slate-100 rounded-2xl">
-              <table class="w-full text-left">
+              <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50 text-slate-500 font-bold">
                   <tr>
                     <th class="py-2 px-3">Tanggal</th>
-                    <th class="py-2 px-3">Kendaraan / Tiket</th>
-                    <th class="py-2 px-3">Layanan</th>
-                    <th class="py-2 px-3">Tarif</th>
-                    <th class="py-2 px-3">Fee 30%</th>
-                    <th class="py-2 px-3">Tim Pencuci</th>
-                    <th class="py-2 px-3 text-right">Bagian</th>
+                    <th class="py-2 px-3">Layanan & Kendaraan</th>
+                    <th class="py-2 px-3">Tim</th>
+                    <th class="py-2 px-3 text-right">Bagian ${escapeHtml(emp.name)}</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                   ${sum.jobs.length === 0 ? `
-                    <tr><td colspan="7" class="py-5 text-center text-slate-400">Tidak ada pekerjaan cuci pada rentang tanggal ini.</td></tr>
+                    <tr><td colspan="4" class="py-6 text-center text-slate-400">Tidak ada transaksi cuci pada periode ini.</td></tr>
                   ` : sum.jobs.map(j => {
-                    const label = [j.carBrand, j.plateNumber].filter(Boolean).join(' • ') || 'Cuci Karpet';
+                    const carInfo = j.carBrand ? `${j.carBrand} (${j.plateNumber})` : j.plateNumber;
                     return `
                       <tr>
                         <td class="py-2 px-3">${escapeHtml(j.date)}</td>
-                        <td class="py-2 px-3 font-bold">${escapeHtml(label)}</td>
-                        <td class="py-2 px-3">${escapeHtml(j.serviceNames)}</td>
-                        <td class="py-2 px-3">${formatRupiah(j.vehiclePrice)}</td>
-                        <td class="py-2 px-3 font-bold text-slate-700">${formatRupiah(j.feePool30)}</td>
-                        <td class="py-2 px-3 text-slate-600">${escapeHtml(j.washerNames)} (${j.washerCount} org)</td>
-                        <td class="py-2 px-3 text-right font-extrabold text-brandIndigo">${formatRupiah(j.share)}</td>
+                        <td class="py-2 px-3"><b>${escapeHtml(j.serviceNames)}</b> — ${escapeHtml(carInfo)}</td>
+                        <td class="py-2 px-3 text-slate-500">${j.washerCount} org (${escapeHtml(j.washerNames)})</td>
+                        <td class="py-2 px-3 text-right font-extrabold text-indigo-600">${formatRupiah(j.share)}</td>
                       </tr>
                     `;
                   }).join('')}
@@ -5632,31 +5332,30 @@
             </div>
           </div>
         ` : `
-          <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-xs text-slate-700">
-            <b>Posisi Kasir:</b> Menggunakan skema <b>Gaji Fix (${formatRupiah(sum.fixedSalary)})</b>, ditambah selisih uang makan yang tidak diambil, dikurangi kasbon.
+          <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900">
+            Pegawai jabatan <b>Kasir</b> menerima gaji fix bulanan sebesar <b>${formatRupiah(sum.fixedSalary)}</b> (tidak menggunakan skema fee 30%).
           </div>
         `}
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <div class="border border-slate-100 rounded-2xl p-3">
-            <div class="font-extrabold text-slate-800 mb-1.5">Riwayat Uang Makan (${sum.mealEnabled ? 'Aktif' : 'Non-Aktif'})</div>
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+            <div class="font-extrabold text-slate-800">Rincian Uang Makan</div>
             ${!sum.mealEnabled
-              ? '<div class="text-slate-400">Pegawai ini ditandai tidak mendapat uang makan.</div>'
-              : (sum.meals.length === 0
-                  ? '<div class="text-slate-400">Tidak ada catatan uang makan pada rentang ini.</div>'
-                  : sum.meals.map(m => `
-                      <div class="flex justify-between py-1 border-b border-slate-50">
-                        <span>${escapeHtml(m.date)} (Diambil ${formatRupiah(m.amountTaken)})</span>
-                        <b class="text-emerald-600">+${formatRupiah(m.addedToSalary)}</b>
-                      </div>
-                    `).join('')
-                )
-            }
+              ? '<p class="text-slate-400">Pegawai ini tidak ditandai mendapat tunjangan uang makan.</p>'
+              : sum.meals.length === 0
+                ? '<p class="text-slate-400">Tidak ada catatan pada periode ini.</p>'
+                : sum.meals.map(m => `
+                  <div class="flex justify-between py-1 border-b border-slate-200/50">
+                    <span>${escapeHtml(m.date)} (Diambil: ${formatRupiah(m.amountTaken)})</span>
+                    <b class="text-emerald-600">+${formatRupiah(m.addedToSalary)}</b>
+                  </div>
+                `).join('')}
           </div>
-          <div class="border border-slate-100 rounded-2xl p-3">
-            <div class="font-extrabold text-slate-800 mb-1.5">Riwayat Kasbon</div>
-            ${sum.kasbons.length === 0 ? '<div class="text-slate-400">Tidak ada kasbon pada rentang ini.</div>' : sum.kasbons.map(k => `
-              <div class="flex justify-between py-1 border-b border-slate-50">
+
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+            <div class="font-extrabold text-slate-800">Rincian Kasbon</div>
+            ${sum.kasbons.length === 0 ? '<p class="text-slate-400">Tidak ada kasbon pada periode ini.</p>' : sum.kasbons.map(k => `
+              <div class="flex justify-between py-1 border-b border-slate-200/50">
                 <span>${escapeHtml(k.date)}</span>
                 <b class="text-rose-600">-${formatRupiah(k.amount)}</b>
               </div>
@@ -5667,84 +5366,85 @@
     }
 
     function openSlipPreviewModal(empId, range = null) {
-      activeSlipEmpId = empId;
-      activeSlipRange = range
-        ? { start: range.start || '', end: range.end || '' }
-        : { ...empDetailDateRange };
+      activeSlipPdfEmpId = empId || appState.employees[0]?.id || 'emp-budi';
+      const srcRange = range || appState.payrollDateRange || getDefaultPeriodRange();
+      activeSlipPdfRange = { start: srcRange.start || '', end: srcRange.end || '' };
 
-      const sum = calculateEmployeeSummary(activeSlipEmpId, activeSlipRange);
+      const sum = calculateEmployeeSummary(activeSlipPdfEmpId, activeSlipPdfRange);
       const emp = sum.employee;
-      const basePay = sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary;
-      const branding = getAppBranding();
-      const autoFileName = `${buildAutoPdfBaseName(emp.name, activeSlipRange.start, activeSlipRange.end)}.pdf`;
-
-      const periodText = activeSlipRange.start || activeSlipRange.end
-        ? `${activeSlipRange.start || 'Awal'} s/d ${activeSlipRange.end || 'Sekarang'}`
+      const periodText = activeSlipPdfRange.start || activeSlipPdfRange.end
+        ? `${activeSlipPdfRange.start || 'Awal'} s/d ${activeSlipPdfRange.end || 'Sekarang'}`
         : 'Semua Tanggal';
+      const autoFileName = buildAutoPdfBaseName(emp.name, activeSlipPdfRange.start, activeSlipPdfRange.end);
+      const branding = getAppBranding();
 
       document.getElementById('slipPreviewTitle').textContent = `Slip Gaji — ${emp.name} (${emp.role})`;
-      document.getElementById('slipPreviewSubtitle').textContent = `Nama file otomatis: ${autoFileName}`;
+      document.getElementById('slipPreviewSubtitle').textContent = `Periode: ${periodText} • Nama File: ${autoFileName}.pdf`;
 
       document.getElementById('slipPreviewDocumentBody').innerHTML = `
-        <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4 text-slate-800">
-          <div class="flex items-start justify-between border-b border-slate-200 pb-3">
+        <div class="bg-white force-light-surface p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4 text-xs">
+          <div class="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200 pb-3">
             <div>
-              <div class="text-sm font-extrabold text-slate-900">SLIP GAJI KARYAWAN — ${escapeHtml(branding.appName)}</div>
-              <div class="text-[11px] text-slate-500">Periode: <b>${escapeHtml(periodText)}</b></div>
+              <div class="text-base font-extrabold text-brandIndigo">${escapeHtml(branding.appName)}</div>
+              <div class="text-[11px] text-slate-400">Slip Gaji & Rekapitulasi Pendapatan Karyawan</div>
             </div>
-            <div class="text-right text-[11px]">
+            <div class="text-right">
               <div class="font-extrabold text-slate-900">${escapeHtml(emp.name)}</div>
-              <div class="text-slate-500">${escapeHtml(emp.role)}</div>
+              <div class="text-[11px] text-slate-500">Jabatan: ${escapeHtml(emp.role)}</div>
+              <div class="text-[11px] text-brandIndigo font-bold mt-0.5">Periode: ${escapeHtml(periodText)}</div>
             </div>
           </div>
 
-          <div class="space-y-1.5 text-xs">
-            <div class="flex justify-between py-1 border-b border-slate-100">
-              <span>${sum.isCarwasher ? `Fee Cuci (30% • ${sum.jobs.length} layanan)` : 'Gaji Pokok / Fix'}</span>
-              <b class="text-slate-900">${formatRupiah(basePay)}</b>
+          <div class="space-y-1.5">
+            ${sum.isCarwasher ? `
+              <div class="flex justify-between py-1">
+                <span class="text-slate-600">Total Fee Cuci Mobil & Karpet (${sum.jobs.length} layanan • 30%)</span>
+                <b class="text-slate-900">${formatRupiah(sum.totalWashFee)}</b>
+              </div>
+            ` : `
+              <div class="flex justify-between py-1">
+                <span class="text-slate-600">Gaji Pokok / Fix Bulanan (Kasir)</span>
+                <b class="text-slate-900">${formatRupiah(sum.fixedSalary)}</b>
+              </div>
+            `}
+            <div class="flex justify-between py-1">
+              <span class="text-slate-600">Tambahan Sisa Uang Makan (${sum.mealEnabled ? `${sum.meals.length} hari` : 'Non-Aktif'})</span>
+              <b class="text-emerald-600">+ ${formatRupiah(sum.totalMealAdded)}</b>
             </div>
-            <div class="flex justify-between py-1 border-b border-slate-100">
-              <span>Tambahan Uang Makan (${sum.mealEnabled ? 'Aktif' : 'Non-Aktif'})</span>
-              <b class="text-emerald-600">+${formatRupiah(sum.totalMealAdded)}</b>
+            <div class="flex justify-between py-1">
+              <span class="text-slate-600">Potongan Kasbon (${sum.kasbons.length} catatan)</span>
+              <b class="text-rose-600">- ${formatRupiah(sum.totalKasbon)}</b>
             </div>
-            <div class="flex justify-between py-1 border-b border-slate-100">
-              <span>Potongan Kasbon</span>
-              <b class="text-rose-600">-${formatRupiah(sum.totalKasbon)}</b>
-            </div>
-            <div class="flex justify-between py-2 bg-indigo-50/70 px-3 rounded-xl font-extrabold text-sm text-brandIndigo">
-              <span>GAJI BERSIH DITERIMA</span>
-              <span>${formatRupiah(sum.netSalary)}</span>
+            <div class="flex justify-between items-center pt-2.5 mt-2 border-t-2 border-slate-900 text-sm">
+              <span class="font-extrabold text-slate-900">TOTAL GAJI BERSIH DITERIMA</span>
+              <span class="font-extrabold text-brandIndigo text-base">${formatRupiah(sum.netSalary)}</span>
             </div>
           </div>
 
           ${sum.isCarwasher && sum.jobs.length > 0 ? `
-            <div>
-              <div class="font-extrabold text-slate-800 mb-1.5">Rincian Layanan Cuci (${sum.jobs.length})</div>
-              <div class="border border-slate-200 rounded-xl overflow-hidden">
-                <table class="w-full text-left text-[11px]">
-                  <thead class="bg-slate-100 text-slate-600 font-bold">
-                    <tr>
-                      <th class="py-1.5 px-2.5">Tanggal</th>
-                      <th class="py-1.5 px-2.5">Kendaraan / Tiket</th>
-                      <th class="py-1.5 px-2.5">Layanan</th>
-                      <th class="py-1.5 px-2.5 text-right">Fee</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100">
-                    ${sum.jobs.map(j => {
-                      const label = [j.carBrand, j.plateNumber].filter(Boolean).join(' • ') || 'Cuci Karpet';
-                      return `
-                        <tr>
-                          <td class="py-1.5 px-2.5">${escapeHtml(j.date)}</td>
-                          <td class="py-1.5 px-2.5 font-semibold">${escapeHtml(label)}</td>
-                          <td class="py-1.5 px-2.5">${escapeHtml(j.serviceNames)}</td>
-                          <td class="py-1.5 px-2.5 text-right font-bold text-brandIndigo">${formatRupiah(j.share)}</td>
-                        </tr>
-                      `;
-                    }).join('')}
-                  </tbody>
-                </table>
-              </div>
+            <div class="pt-2 border-t border-slate-100 space-y-1.5">
+              <div class="font-bold text-slate-700">Rincian Layanan Cuci:</div>
+              <table class="w-full text-left text-[11px]">
+                <thead class="bg-slate-50 text-slate-500">
+                  <tr>
+                    <th class="py-1.5 px-2">Tanggal</th>
+                    <th class="py-1.5 px-2">Layanan & Kendaraan</th>
+                    <th class="py-1.5 px-2 text-right">Bagian</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${sum.jobs.map(j => {
+                    const carInfo = j.carBrand ? `${j.carBrand} (${j.plateNumber})` : j.plateNumber;
+                    return `
+                      <tr>
+                        <td class="py-1.5 px-2">${escapeHtml(j.date)}</td>
+                        <td class="py-1.5 px-2">${escapeHtml(j.serviceNames)} — ${escapeHtml(carInfo)}</td>
+                        <td class="py-1.5 px-2 text-right font-bold">${formatRupiah(j.share)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
             </div>
           ` : ''}
         </div>
@@ -5763,214 +5463,477 @@
     }
 
     function downloadSlipPDF() {
-      if (!activeSlipEmpId) return;
-      const sum = calculateEmployeeSummary(activeSlipEmpId, activeSlipRange);
-      const emp = sum.employee;
-      const basePay = sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary;
-      const branding = getAppBranding();
-      const periodText = activeSlipRange.start || activeSlipRange.end
-        ? `${activeSlipRange.start || 'Awal'} s/d ${activeSlipRange.end || 'Sekarang'}`
-        : 'Semua Tanggal';
-      const autoFileName = `${buildAutoPdfBaseName(emp.name, activeSlipRange.start, activeSlipRange.end)}.pdf`;
-
-      if (window.jspdf && window.jspdf.jsPDF) {
+      try {
+        if (!window.jspdf || !window.jspdf.jsPDF) {
+          return showToast('Library PDF sedang dimuat, silakan coba lagi.', 'error');
+        }
+        const sum = calculateEmployeeSummary(activeSlipPdfEmpId, activeSlipPdfRange);
+        const emp = sum.employee;
         const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-        let y = 18;
-        doc.setFont('helvetica', 'bold');
+        const doc = new jsPDF();
+        const periodText = activeSlipPdfRange.start || activeSlipPdfRange.end
+          ? `${activeSlipPdfRange.start || 'Awal'} s/d ${activeSlipPdfRange.end || 'Sekarang'}`
+          : 'Semua Tanggal';
+        const branding = getAppBranding();
+
+        doc.setFillColor(79, 91, 255);
+        doc.rect(14, 14, 182, 24, 'F');
+        doc.setTextColor(255, 255, 255);
         doc.setFontSize(14);
-        doc.text(`SLIP GAJI KARYAWAN - ${branding.appName}`, 14, y);
-        y += 7;
-        doc.setFont('helvetica', 'normal');
+        doc.text(`SLIP GAJI KARYAWAN — ${branding.appName.toUpperCase()}`, 20, 26);
+        doc.setFontSize(9);
+        doc.text(`Periode: ${periodText}`, 20, 33);
+
+        doc.setTextColor(15, 23, 42);
+        doc.setFontSize(11);
+        doc.text(`Nama Pegawai : ${emp.name}`, 14, 48);
+        doc.text(`Jabatan      : ${emp.role}`, 14, 55);
+
+        let y = 66;
         doc.setFontSize(10);
-        doc.text(`Nama Karyawan : ${emp.name} (${emp.role})`, 14, y); y += 5;
-        doc.text(`Periode        : ${periodText}`, 14, y); y += 8;
+        if (sum.isCarwasher) {
+          doc.text(`Total Fee Cuci Mobil & Karpet (${sum.jobs.length} layanan • 30%)`, 14, y);
+          doc.text(formatRupiah(sum.totalWashFee), 196, y, { align: 'right' });
+        } else {
+          doc.text(`Gaji Pokok / Fix Bulanan (Kasir)`, 14, y);
+          doc.text(formatRupiah(sum.fixedSalary), 196, y, { align: 'right' });
+        }
+        y += 8;
 
-        doc.setFont('helvetica', 'bold');
-        doc.text(sum.isCarwasher ? 'Fee Cuci (30%)' : 'Gaji Pokok / Fix', 14, y);
-        doc.text(formatRupiah(basePay), 195, y, { align: 'right' }); y += 6;
+        doc.text(`Tambahan Sisa Uang Makan (${sum.mealEnabled ? `${sum.meals.length} hari` : 'Non-Aktif'})`, 14, y);
+        doc.text(`+ ${formatRupiah(sum.totalMealAdded)}`, 196, y, { align: 'right' });
+        y += 8;
 
-        doc.text(`Tambahan Uang Makan (${sum.mealEnabled ? 'Aktif' : 'Non-Aktif'})`, 14, y);
-        doc.text(`+${formatRupiah(sum.totalMealAdded)}`, 195, y, { align: 'right' }); y += 6;
+        doc.text(`Potongan Kasbon (${sum.kasbons.length} catatan)`, 14, y);
+        doc.text(`- ${formatRupiah(sum.totalKasbon)}`, 196, y, { align: 'right' });
+        y += 6;
 
-        doc.text('Potongan Kasbon', 14, y);
-        doc.text(`-${formatRupiah(sum.totalKasbon)}`, 195, y, { align: 'right' }); y += 8;
-
+        doc.line(14, y, 196, y);
+        y += 8;
         doc.setFontSize(12);
-        doc.text('GAJI BERSIH DITERIMA', 14, y);
-        doc.text(formatRupiah(sum.netSalary), 195, y, { align: 'right' }); y += 10;
+        doc.text('TOTAL GAJI BERSIH DITERIMA', 14, y);
+        doc.text(formatRupiah(sum.netSalary), 196, y, { align: 'right' });
 
         if (sum.isCarwasher && sum.jobs.length > 0) {
+          y += 14;
           doc.setFontSize(10);
-          doc.text('Rincian Pekerjaan Cuci:', 14, y); y += 6;
-          doc.setFont('helvetica', 'normal');
+          doc.text('Rincian Pekerjaan Cuci:', 14, y);
+          y += 7;
           doc.setFontSize(9);
           sum.jobs.forEach(j => {
-            if (y > 275) { doc.addPage(); y = 16; }
-            const label = [j.carBrand, j.plateNumber].filter(Boolean).join(' • ') || 'Cuci Karpet';
-            doc.text(`${j.date} | ${label} | ${j.serviceNames}`, 14, y);
-            doc.text(formatRupiah(j.share), 195, y, { align: 'right' });
-            y += 5;
+            if (y > 275) { doc.addPage(); y = 20; }
+            const carInfo = j.carBrand ? `${j.carBrand} (${j.plateNumber})` : j.plateNumber;
+            doc.text(`${j.date} | ${j.serviceNames} (${carInfo})`, 14, y);
+            doc.text(formatRupiah(j.share), 196, y, { align: 'right' });
+            y += 6;
           });
         }
 
-        doc.save(autoFileName);
+        const autoFileName = buildAutoPdfBaseName(emp.name, activeSlipPdfRange.start, activeSlipPdfRange.end);
+        doc.save(`${autoFileName}.pdf`);
         closeSlipPreviewModal();
-        showToast(`Slip PDF diunduh: ${autoFileName}`);
-      } else {
-        showToast('Library jsPDF belum termuat', 'error');
+        showToast(`PDF Slip Gaji (${autoFileName}.pdf) berhasil diunduh!`);
+      } catch (err) {
+        showToast('Gagal membuat file PDF: ' + err.message, 'error');
       }
     }
 
     // =========================================================================
-    // 13. AKSI UANG MAKAN, KASBON, ADMIN & EXPORT GOOGLE SHEET (.XLSX)
+    // 11. EXPORT GOOGLE SHEET (.XLSX)
     // =========================================================================
-    function addBulkMealAllowance() {
+    function exportTransactionsGoogleSheet() {
       try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessMealKasbon');
-        const date = document.getElementById('mkBulkMealDate')?.value || getSystemDateStr();
-        if (!SecureBackendGateway.isValidDate(date)) {
-          return showToast('Format tanggal tidak valid!', 'error');
-        }
-        const stdMeal = Number(appState.settings.standardDailyMeal) || 15000;
-        const targets = appState.employees.map(normalizeEmployee).filter(e => isEmployeeMealEnabled(e));
-        if (targets.length === 0) {
-          return showToast('Tidak ada pegawai yang mendapat uang makan.', 'warning');
-        }
-
-        appState.mealLogs = appState.mealLogs || [];
-        let updatedCount = 0;
-        let createdCount = 0;
-
-        targets.forEach(emp => {
-          const existing = appState.mealLogs.find(m => m.employeeId === emp.id && m.date === date);
-          if (existing) {
-            existing.amountTaken = stdMeal;
-            updatedCount++;
-          } else {
-            appState.mealLogs.unshift({
-              id: 'ML-' + Date.now() + '-' + emp.id,
-              date,
-              employeeId: emp.id,
-              amountTaken: stdMeal,
-            });
-            createdCount++;
-          }
+        if (!window.XLSX) return showToast('Library Sheet belum siap', 'error');
+        const range = appState.historyDateRange;
+        const filtered = appState.transactions.filter(t => isDateInRange(t.date, range));
+        const rows = filtered.map(t => {
+          const m = calculateTrxMetrics(t);
+          return {
+            'No. Transaksi': t.id,
+            'Tanggal': t.date,
+            'Jam': t.time,
+            'Pelanggan': t.customer,
+            'Merek Mobil': t.carBrand || '-',
+            'Plat Nomor': formatPlateLabel(t.plateNumber),
+            'Item & Carwasher': t.items.map(i => {
+              const wNames = isWashServiceCategory(i.category)
+                ? (i.washerIds || []).map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ')
+                : '';
+              return `${i.qty}x ${i.name}${wNames ? ` [${wNames}]` : ''}`;
+            }).join('; '),
+            'Omzet Carwash (Rp)': m.carwashTotal,
+            'Omzet Karpet (Rp)': m.carpetTotal,
+            'Omzet Kedai Kopi (Rp)': m.coffeeTotal,
+            'Fee Cuci 30% (Rp)': m.feePool30,
+            'Total Transaksi (Rp)': m.grandTotal,
+            'Metode Pembayaran': t.paymentMethod,
+          };
         });
 
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.json_to_sheet(rows);
+        XLSX.utils.book_append_sheet(wb, ws, 'Riwayat_Transaksi');
+        XLSX.writeFile(wb, `iZZiLife_Riwayat_Transaksi_${getSystemDateStr()}.xlsx`);
+        showToast('File Google Sheet Riwayat Transaksi berhasil diunduh!');
+      } catch (err) {
+        showToast('Gagal export Google Sheet', 'error');
+      }
+    }
+
+    function exportPayrollGoogleSheet() {
+      try {
+        if (!window.XLSX) return showToast('Library Sheet belum siap', 'error');
+        const range = appState.payrollDateRange;
+        const wb = XLSX.utils.book_new();
+
+        const rekapRows = appState.employees.map(rawE => {
+          const s = calculateEmployeeSummary(rawE.id, range);
+          return {
+            'Nama Pegawai': s.employee.name,
+            'Jabatan': s.employee.role,
+            'Gaji Fix Kasir (Rp)': s.fixedSalary,
+            'Jumlah Layanan Cuci': s.isCarwasher ? s.jobs.length : 0,
+            'Total Fee Cuci 30% (Rp)': s.totalWashFee,
+            'Status Uang Makan': s.mealEnabled ? 'Aktif' : 'Non-Aktif',
+            'Tambahan Uang Makan (Rp)': s.totalMealAdded,
+            'Potongan Kasbon (Rp)': s.totalKasbon,
+            'Gaji Bersih Diterima (Rp)': s.netSalary,
+          };
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rekapRows), 'Rekap_Gaji_Karyawan');
+
+        const jobRows = [];
+        getCarwashers().forEach(emp => {
+          const s = calculateEmployeeSummary(emp.id, range);
+          s.jobs.forEach(j => {
+            jobRows.push({
+              'Nama Pencuci': emp.name,
+              'Tanggal': j.date,
+              'No. Trx': j.trxId,
+              'Merek Mobil': j.carBrand || '-',
+              'Plat Nomor': j.plateNumber,
+              'Layanan': j.serviceNames,
+              'Harga Layanan (Rp)': j.vehiclePrice,
+              'Pool Fee 30% (Rp)': j.feePool30,
+              'Tim Pencuci': j.washerNames,
+              'Bagian Fee (Rp)': j.share,
+            });
+          });
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jobRows), 'Rincian_Fee_Cuci');
+
+        XLSX.writeFile(wb, `iZZiLife_Rekap_Gaji_${getSystemDateStr()}.xlsx`);
+        showToast('Rekap Slip Gaji berhasil diunduh ke format Google Sheet!');
+      } catch (err) {
+        showToast('Gagal export Rekap Slip Gaji', 'error');
+      }
+    }
+
+    function exportSingleEmployeeGoogleSheet(empId, range = null) {
+      try {
+        if (!window.XLSX) return showToast('Library Sheet belum siap', 'error');
+        const activeRange = range || appState.payrollDateRange;
+        const s = calculateEmployeeSummary(empId, activeRange);
+        const emp = s.employee;
+        const wb = XLSX.utils.book_new();
+
+        const summaryRows = [{
+          'Nama Pegawai': emp.name,
+          'Jabatan': emp.role,
+          'Gaji Fix Kasir (Rp)': s.fixedSalary,
+          'Total Fee Cuci 30% (Rp)': s.totalWashFee,
+          'Status Uang Makan': s.mealEnabled ? 'Aktif' : 'Non-Aktif',
+          'Tambahan Uang Makan (Rp)': s.totalMealAdded,
+          'Potongan Kasbon (Rp)': s.totalKasbon,
+          'Total Gaji Bersih (Rp)': s.netSalary,
+        }];
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Ringkasan_Gaji');
+
+        if (s.isCarwasher) {
+          const detailJobs = s.jobs.map(j => ({
+            'Tanggal': j.date,
+            'No. Trx': j.trxId,
+            'Merek Mobil': j.carBrand || '-',
+            'Plat Nomor': j.plateNumber,
+            'Layanan': j.serviceNames,
+            'Tim': j.washerNames,
+            'Bagian Fee (Rp)': j.share,
+          }));
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailJobs), 'Rincian_Fee_Cuci');
+        }
+
+        XLSX.writeFile(wb, `iZZiLife_Gaji_${emp.name.replace(/\s+/g, '_')}_${getSystemDateStr()}.xlsx`);
+        showToast(`Sheet gaji ${emp.name} berhasil diunduh!`);
+      } catch (err) {
+        showToast('Gagal export sheet karyawan', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 12. AKSI CRUD DATA (TRANSAKSI, MAKAN/KASBON, KATALOG, PEGAWAI, USER)
+    // =========================================================================
+    let editingTrxId = null;
+    let editingTrxDraft = null;
+    let editingCatalogId = null;
+    let editingFinanceType = null;
+    let editingFinanceId = null;
+
+    function openEditTransactionModal(trxId) {
+      if (!canPerform('canEditTransaction')) return showToast('Akses ditolak', 'error');
+      const trx = appState.transactions.find(t => t.id === trxId);
+      if (!trx) return;
+      editingTrxId = trxId;
+      editingTrxDraft = cloneObj(normalizeTransaction(trx));
+      document.getElementById('editTrxSubtitle').textContent = `${trx.id} • ${trx.date}`;
+      document.getElementById('editTrxCustomer').value = editingTrxDraft.customer;
+      document.getElementById('editTrxCarBrand').value = editingTrxDraft.carBrand || '';
+      document.getElementById('editTrxPlate').value = formatPlateLabel(editingTrxDraft.plateNumber);
+      document.getElementById('editTrxPayment').value = editingTrxDraft.paymentMethod;
+      renderEditTrxItemsList();
+      const modal = document.getElementById('editTransactionModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshIcons();
+    }
+
+    function closeEditTransactionModal() {
+      const modal = document.getElementById('editTransactionModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      editingTrxId = null;
+      editingTrxDraft = null;
+    }
+
+    function toggleEditTrxItemWasher(itemIdx, empId) {
+      if (!editingTrxDraft) return;
+      const item = editingTrxDraft.items[itemIdx];
+      if (!item || !isWashServiceCategory(item.category)) return;
+      item.washerIds = Array.isArray(item.washerIds) ? item.washerIds : [];
+      const pos = item.washerIds.indexOf(empId);
+      if (pos >= 0) item.washerIds.splice(pos, 1);
+      else item.washerIds.push(empId);
+      renderEditTrxItemsList();
+    }
+
+    function renderEditTrxItemsList() {
+      if (!editingTrxDraft) return;
+      const carwashers = getCarwashers();
+      document.getElementById('editTrxItemsList').innerHTML = editingTrxDraft.items.map((it, idx) => {
+        const isWash = isWashServiceCategory(it.category);
+        const itemWashers = Array.isArray(it.washerIds) ? it.washerIds : [];
+        return `
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="grid grid-cols-12 gap-2 items-center">
+              <div class="col-span-6">
+                <input type="text" value="${escapeHtml(it.name)}" onchange="editingTrxDraft.items[${idx}].name = this.value;" class="w-full px-2 py-1 rounded-lg font-bold bg-white text-slate-900" />
+              </div>
+              <div class="col-span-2">
+                <input type="number" min="1" value="${it.qty}" onchange="editingTrxDraft.items[${idx}].qty = Math.max(1, Number(this.value)||1); renderEditTrxItemsList();" class="w-full px-2 py-1 rounded-lg text-center font-bold bg-white text-slate-900" />
+              </div>
+              <div class="col-span-3">
+                <input type="number" min="0" value="${it.price}" onchange="editingTrxDraft.items[${idx}].price = Math.max(0, Number(this.value)||0); renderEditTrxItemsList();" class="w-full px-2 py-1 rounded-lg text-right font-bold bg-white text-slate-900" />
+              </div>
+              <div class="col-span-1 text-right">
+                <button type="button" onclick="editingTrxDraft.items.splice(${idx}, 1); renderEditTrxItemsList();" class="text-rose-500 font-bold">×</button>
+              </div>
+            </div>
+            ${isWash ? `
+              <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70">
+                <span class="text-[10px] font-bold text-slate-500">Carwasher:</span>
+                ${carwashers.map(cw => {
+                  const active = itemWashers.includes(cw.id);
+                  return `
+                    <button
+                      type="button"
+                      onclick="toggleEditTrxItemWasher(${idx}, '${escapeJsAttr(cw.id)}')"
+                      class="px-2 py-0.5 rounded-lg text-[11px] font-bold border ${
+                        active ? 'bg-brandIndigo text-white border-brandIndigo' : 'bg-white text-slate-600 border-slate-200'
+                      }"
+                    >
+                      ${active ? '✓ ' : ''}${escapeHtml(cw.name)}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+      const total = editingTrxDraft.items.reduce((s, i) => s + i.price * i.qty, 0);
+      document.getElementById('editTrxCalculatedSummary').textContent = `Total: ${formatRupiah(total)}`;
+    }
+
+    function addItemToEditTransaction() {
+      if (!editingTrxDraft) return;
+      const firstWasherId = getCarwashers()[0]?.id;
+      editingTrxDraft.items.push({
+        itemId: 'custom-' + Date.now(),
+        name: 'Layanan Tambahan',
+        category: 'CARWASH',
+        price: 50000,
+        qty: 1,
+        washerIds: firstWasherId ? [firstWasherId] : [],
+      });
+      renderEditTrxItemsList();
+    }
+
+    function saveEditedTransaction(e) {
+      e.preventDefault();
+      try {
+        SecureBackendGateway.assertAuthorized(false, 'canEditTransaction');
+        editingTrxDraft.customer = document.getElementById('editTrxCustomer').value;
+        editingTrxDraft.carBrand = document.getElementById('editTrxCarBrand').value;
+        editingTrxDraft.plateNumber = document.getElementById('editTrxPlate').value;
+        editingTrxDraft.paymentMethod = document.getElementById('editTrxPayment').value;
+
+        for (const it of editingTrxDraft.items) {
+          if (isWashServiceCategory(it.category) && (!it.washerIds || it.washerIds.length === 0)) {
+            throw new Error(`Pilih minimal 1 carwasher untuk layanan "${it.name}"!`);
+          }
+        }
+
+        if (editingTrxDraft.carBrand) {
+          registerCarBrandInMaster(editingTrxDraft.carBrand);
+        }
+
+        const idx = appState.transactions.findIndex(t => t.id === editingTrxId);
+        if (idx >= 0) {
+          appState.transactions[idx] = {
+            ...appState.transactions[idx],
+            customer: SecureBackendGateway.sanitizeText(editingTrxDraft.customer, 60) || 'Pelanggan Umum',
+            carBrand: SecureBackendGateway.sanitizeText(editingTrxDraft.carBrand, 60),
+            plateNumber: formatPlateLabel(SecureBackendGateway.sanitizeText(editingTrxDraft.plateNumber, 20).toUpperCase()),
+            paymentMethod: editingTrxDraft.paymentMethod,
+            items: editingTrxDraft.items,
+          };
+        }
         saveState(true);
+        closeEditTransactionModal();
         renderAll();
-        showToast(
-          `Uang makan ${date} (${targets.length} pegawai, diambil ${formatRupiah(stdMeal)} → tambahan gaji +Rp 0): ${createdCount} baru, ${updatedCount} diperbarui.`
-        );
+        showToast('Perubahan transaksi disimpan');
       } catch (err) {
         showToast(err.message, 'error');
       }
+    }
+
+    function deleteTransaction(trxId) {
+      if (!canPerform('canDeleteTransaction')) return showToast('Akses ditolak', 'error');
+      appState.transactions = appState.transactions.filter(t => t.id !== trxId);
+      saveState(true);
+      renderAll();
+      showToast('Transaksi dihapus', 'warning');
     }
 
     function addMealLog(e) {
       e.preventDefault();
       try {
         SecureBackendGateway.assertAuthorized(false, 'canAccessMealKasbon');
-        const employeeId = document.getElementById('mkMealEmp').value;
+        const empId = document.getElementById('mkMealEmp').value;
         const date = document.getElementById('mkMealDate').value;
-        const amountTaken = Math.max(0, Number(document.getElementById('mkMealTaken').value) || 0);
-        if (!SecureBackendGateway.isValidDate(date)) {
-          return showToast('Tanggal tidak valid!', 'error');
-        }
-        appState.mealLogs = appState.mealLogs || [];
-        appState.mealLogs.unshift({ id: 'ML-' + Date.now(), date, employeeId, amountTaken });
+        const taken = Math.max(0, Number(document.getElementById('mkMealTaken').value) || 0);
+        if (!SecureBackendGateway.isValidDate(date)) return showToast('Tanggal tidak valid', 'error');
+        appState.mealLogs.unshift({ id: 'ML-' + Date.now(), date, employeeId: empId, amountTaken: taken });
         saveState(true);
         renderAll();
-        showToast('Catatan uang makan disimpan');
+        showToast('Uang makan berhasil dicatat');
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
+    function addBulkMealAllowance() {
+      try {
+        SecureBackendGateway.assertAuthorized(false, 'canAccessMealKasbon');
+        const date = document.getElementById('mkBulkMealDate')?.value || getSystemDateStr();
+        if (!SecureBackendGateway.isValidDate(date)) return showToast('Tanggal tidak valid', 'error');
+        const stdMeal = Number(appState.settings.standardDailyMeal) || 15000;
+        const targets = appState.employees.map(normalizeEmployee).filter(e => isEmployeeMealEnabled(e));
+        if (targets.length === 0) {
+          return showToast('Tidak ada pegawai yang ditandai mendapat uang makan.', 'warning');
+        }
+        const stamp = Date.now();
+        targets.forEach((emp, i) => {
+          appState.mealLogs.unshift({
+            id: `ML-${stamp}-${i}`,
+            date,
+            employeeId: emp.id,
+            amountTaken: stdMeal,
+          });
+        });
+        saveState(true);
+        renderAll();
+        showToast(`Uang makan (${formatRupiah(stdMeal)} diambil penuh → +Rp 0) ditambahkan untuk ${targets.length} pegawai pada ${date}`);
       } catch (err) {
         showToast(err.message, 'error');
       }
     }
 
     function deleteMealLog(id) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessMealKasbon');
-        appState.mealLogs = (appState.mealLogs || []).filter(m => m.id !== id);
-        saveState(true);
-        renderAll();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      if (!canPerform('canAccessMealKasbon')) return;
+      appState.mealLogs = (appState.mealLogs || []).filter(m => m.id !== id);
+      saveState(true);
+      renderAll();
+      showToast('Catatan uang makan dihapus', 'warning');
     }
 
     function addKasbonLog(e) {
       e.preventDefault();
       try {
         SecureBackendGateway.assertAuthorized(false, 'canAccessMealKasbon');
-        const employeeId = document.getElementById('mkKasbonEmp').value;
+        const empId = document.getElementById('mkKasbonEmp').value;
         const date = document.getElementById('mkKasbonDate').value;
-        const amount = Math.max(0, Number(document.getElementById('mkKasbonAmount').value) || 0);
-        if (!SecureBackendGateway.isValidDate(date) || amount <= 0) {
-          return showToast('Data kasbon tidak valid!', 'error');
-        }
-        appState.kasbonLogs = appState.kasbonLogs || [];
-        appState.kasbonLogs.unshift({ id: 'KB-' + Date.now(), date, employeeId, amount });
+        const amount = Math.max(1, Number(document.getElementById('mkKasbonAmount').value) || 0);
+        if (!SecureBackendGateway.isValidDate(date)) return showToast('Tanggal tidak valid', 'error');
+        appState.kasbonLogs.unshift({ id: 'KB-' + Date.now(), date, employeeId: empId, amount });
         saveState(true);
         renderAll();
-        showToast('Catatan kasbon disimpan');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+        showToast('Kasbon berhasil dicatat');
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
     function deleteKasbonLog(id) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessMealKasbon');
-        appState.kasbonLogs = (appState.kasbonLogs || []).filter(k => k.id !== id);
-        saveState(true);
-        renderAll();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      if (!canPerform('canAccessMealKasbon')) return;
+      appState.kasbonLogs = (appState.kasbonLogs || []).filter(k => k.id !== id);
+      saveState(true);
+      renderAll();
+      showToast('Catatan kasbon dihapus', 'warning');
     }
 
-    // --- EDIT UANG MAKAN / KASBON ---
-    let editingFinanceType = null;
-    let editingFinanceId = null;
+    function openEditFinanceModal(type, logId) {
+      if (!canPerform('canAccessMealKasbon')) return;
+      editingFinanceType = type;
+      editingFinanceId = logId;
 
-    function openEditFinanceModal(type, id) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessMealKasbon');
-        const list = type === 'MEAL' ? (appState.mealLogs || []) : (appState.kasbonLogs || []);
-        const item = list.find(x => x.id === id);
+      const empSelect = document.getElementById('editFinEmp');
+      empSelect.innerHTML = appState.employees.map(rawE => {
+        const e = normalizeEmployee(rawE);
+        return `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)} (${escapeHtml(e.role)})</option>`;
+      }).join('');
+
+      if (type === 'MEAL') {
+        const item = appState.mealLogs.find(m => m.id === logId);
         if (!item) return;
-
-        editingFinanceType = type;
-        editingFinanceId = id;
-
-        document.getElementById('editFinanceModalTitle').textContent =
-          type === 'MEAL' ? 'Edit Catatan Uang Makan Harian' : 'Edit Catatan Kasbon Pegawai';
-        document.getElementById('editFinAmountLabel').textContent =
-          type === 'MEAL' ? 'Nominal Sudah Diambil (Rp)' : 'Nominal Kasbon (Rp)';
-
-        const empSelect = document.getElementById('editFinEmp');
-        empSelect.innerHTML = appState.employees.map(rawE => {
-          const e = normalizeEmployee(rawE);
-          return `<option value="${escapeHtml(e.id)}" ${e.id === item.employeeId ? 'selected' : ''}>${escapeHtml(e.name)} (${escapeHtml(e.role)})</option>`;
-        }).join('');
-
-        document.getElementById('editFinDate').value = item.date || getSystemDateStr();
-        document.getElementById('editFinAmount').value =
-          type === 'MEAL' ? (Number(item.amountTaken) || 0) : (Number(item.amount) || 0);
-
-        const modal = document.getElementById('editFinanceLogModal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        refreshIcons();
-      } catch (err) {
-        showToast(err.message, 'error');
+        document.getElementById('editFinanceModalTitle').textContent = 'Edit Catatan Uang Makan';
+        document.getElementById('editFinAmountLabel').textContent = 'Nominal Sudah Diambil (Rp)';
+        empSelect.value = item.employeeId;
+        document.getElementById('editFinDate').value = item.date;
+        document.getElementById('editFinAmount').value = Number(item.amountTaken) || 0;
+      } else {
+        const item = appState.kasbonLogs.find(k => k.id === logId);
+        if (!item) return;
+        document.getElementById('editFinanceModalTitle').textContent = 'Edit Catatan Kasbon';
+        document.getElementById('editFinAmountLabel').textContent = 'Nominal Kasbon (Rp)';
+        empSelect.value = item.employeeId;
+        document.getElementById('editFinDate').value = item.date;
+        document.getElementById('editFinAmount').value = Number(item.amount) || 0;
       }
+
+      const modal = document.getElementById('editFinanceLogModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshIcons();
     }
 
     function closeEditFinanceModal() {
       const modal = document.getElementById('editFinanceLogModal');
-      if (!modal) return;
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       editingFinanceType = null;
@@ -5979,190 +5942,141 @@
 
     function saveEditedFinanceLog(e) {
       e.preventDefault();
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessMealKasbon');
-        if (!editingFinanceType || !editingFinanceId) return;
+      if (!canPerform('canAccessMealKasbon')) return;
+      const employeeId = document.getElementById('editFinEmp').value;
+      const date = document.getElementById('editFinDate').value;
+      const amount = Math.max(0, Number(document.getElementById('editFinAmount').value) || 0);
+      if (!SecureBackendGateway.isValidDate(date)) return showToast('Tanggal tidak valid', 'error');
 
-        const employeeId = document.getElementById('editFinEmp').value;
-        const date = document.getElementById('editFinDate').value;
-        const amountVal = Math.max(0, Number(document.getElementById('editFinAmount').value) || 0);
-
-        if (!SecureBackendGateway.isValidDate(date)) {
-          return showToast('Tanggal tidak valid!', 'error');
-        }
-
-        if (editingFinanceType === 'MEAL') {
-          const target = (appState.mealLogs || []).find(m => m.id === editingFinanceId);
-          if (!target) return;
+      if (editingFinanceType === 'MEAL') {
+        const target = appState.mealLogs.find(m => m.id === editingFinanceId);
+        if (target) {
           target.employeeId = employeeId;
           target.date = date;
-          target.amountTaken = amountVal;
-          showToast('Catatan uang makan berhasil diperbarui!');
-        } else {
-          if (amountVal <= 0) return showToast('Nominal kasbon harus lebih dari 0!', 'error');
-          const target = (appState.kasbonLogs || []).find(k => k.id === editingFinanceId);
-          if (!target) return;
+          target.amountTaken = amount;
+        }
+        showToast('Catatan uang makan diperbarui!');
+      } else if (editingFinanceType === 'KASBON') {
+        if (amount <= 0) return showToast('Nominal kasbon harus lebih dari 0', 'error');
+        const target = appState.kasbonLogs.find(k => k.id === editingFinanceId);
+        if (target) {
           target.employeeId = employeeId;
           target.date = date;
-          target.amount = amountVal;
-          showToast('Catatan kasbon berhasil diperbarui!');
+          target.amount = amount;
         }
-
-        saveState(true);
-        closeEditFinanceModal();
-        renderAll();
-      } catch (err) {
-        showToast(err.message, 'error');
+        showToast('Catatan kasbon diperbarui!');
       }
+
+      saveState(true);
+      closeEditFinanceModal();
+      renderAll();
     }
 
     function toggleNewEmployeeFixedSalaryField() {
-      const roleType = document.getElementById('admEmpRoleType')?.value;
-      const group = document.getElementById('admEmpFixedSalaryGroup');
-      if (group) {
-        if (roleType === 'KASIR') group.classList.remove('hidden');
-        else group.classList.add('hidden');
-      }
+      const roleVal = document.getElementById('admEmpRoleType')?.value;
+      const grp = document.getElementById('admEmpFixedSalaryGroup');
+      if (!grp) return;
+      if (roleVal === 'KASIR') grp.classList.remove('hidden');
+      else grp.classList.add('hidden');
     }
 
     function addEmployee(e) {
       e.preventDefault();
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        const name = SecureBackendGateway.sanitizeText(document.getElementById('admEmpName').value, 50);
-        const roleType = document.getElementById('admEmpRoleType')?.value === 'KASIR' ? 'KASIR' : 'CARWASHER';
-        const fixedSalary = roleType === 'KASIR'
-          ? Math.max(0, Number(document.getElementById('admEmpFixedSalary')?.value) || 0)
-          : 0;
-        const getsMealAllowance = Boolean(document.getElementById('admEmpGetsMeal')?.checked);
-        if (!name) return;
+      if (!canPerform('canAccessAdmin')) return;
+      const name = SecureBackendGateway.sanitizeText(document.getElementById('admEmpName').value, 50);
+      const roleType = document.getElementById('admEmpRoleType').value === 'KASIR' ? 'KASIR' : 'CARWASHER';
+      const fixedSalary = roleType === 'KASIR' ? Math.max(0, Number(document.getElementById('admEmpFixedSalary').value) || 0) : 0;
+      const getsMealAllowance = Boolean(document.getElementById('admEmpGetsMeal').checked);
+      if (!name) return;
 
-        appState.employees.push({
-          id: 'emp-' + Date.now(),
-          name,
-          roleType,
-          role: roleType === 'KASIR' ? 'Kasir' : 'Carwasher',
-          fixedSalary,
-          getsMealAllowance,
-          active: true,
-        });
-        saveState(true);
-        renderAll();
-        showToast(`Pegawai ${name} ditambahkan`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      appState.employees.push({
+        id: 'emp-' + Date.now(),
+        name,
+        roleType,
+        role: roleType === 'KASIR' ? 'Kasir' : 'Carwasher',
+        fixedSalary,
+        getsMealAllowance,
+        active: true,
+      });
+      saveState(true);
+      renderAll();
+      showToast(`Pegawai ${name} (${roleType === 'KASIR' ? 'Kasir' : 'Carwasher'}) ditambahkan`);
     }
 
     function updateEmployeeRoleType(empId, nextRoleType) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        const emp = appState.employees.find(x => x.id === empId);
-        if (!emp) return;
-        const isKasir = nextRoleType === 'KASIR';
-        emp.roleType = isKasir ? 'KASIR' : 'CARWASHER';
-        emp.role = isKasir ? 'Kasir' : 'Carwasher';
-        if (!isKasir) emp.fixedSalary = 0;
-        saveState(true);
-        renderAll();
-        showToast(`Role ${emp.name} diubah menjadi ${emp.role}`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      if (!canPerform('canAccessAdmin')) return;
+      const emp = appState.employees.find(e => e.id === empId);
+      if (!emp) return;
+      const isKasir = nextRoleType === 'KASIR';
+      emp.roleType = isKasir ? 'KASIR' : 'CARWASHER';
+      emp.role = isKasir ? 'Kasir' : 'Carwasher';
+      emp.fixedSalary = isKasir ? (Number(emp.fixedSalary) || 1500000) : 0;
+      saveState(true);
+      renderAll();
+      showToast(`Jabatan ${emp.name} diperbarui menjadi ${emp.role}`);
     }
 
-    function updateEmployeeFixedSalary(empId, val) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        const emp = appState.employees.find(x => x.id === empId);
-        if (!emp) return;
-        emp.fixedSalary = Math.max(0, Number(val) || 0);
-        saveState(true);
-        renderAll();
-        showToast(`Gaji fix ${emp.name} diperbarui`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+    function updateEmployeeFixedSalary(empId, rawAmount) {
+      if (!canPerform('canAccessAdmin')) return;
+      const emp = appState.employees.find(e => e.id === empId);
+      if (!emp) return;
+      emp.fixedSalary = Math.max(0, Number(rawAmount) || 0);
+      saveState(true);
+      renderAll();
+      showToast(`Gaji fix ${emp.name} disimpan (${formatRupiah(emp.fixedSalary)})`);
     }
 
     function toggleEmployeeMealTag(empId) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        const emp = appState.employees.find(x => x.id === empId);
-        if (!emp) return;
-        emp.getsMealAllowance = !isEmployeeMealEnabled(emp);
-        saveState(true);
-        renderAll();
-        showToast(`Status uang makan ${emp.name}: ${emp.getsMealAllowance ? 'Aktif' : 'Non-Aktif'}`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      if (!canPerform('canAccessAdmin')) return;
+      const emp = appState.employees.find(e => e.id === empId);
+      if (!emp) return;
+      emp.getsMealAllowance = !isEmployeeMealEnabled(emp);
+      saveState(true);
+      renderAll();
+      showToast(`Status uang makan ${emp.name}: ${emp.getsMealAllowance ? 'Aktif' : 'Non-Aktif'}`);
     }
 
-    function deleteEmployee(empId) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        if (appState.employees.length <= 1) return showToast('Minimal harus ada 1 pegawai', 'error');
-        appState.employees = appState.employees.filter(e => e.id !== empId);
-        saveState(true);
-        renderAll();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+    function deleteEmployee(id) {
+      if (!canPerform('canAccessAdmin')) return;
+      if (appState.employees.length <= 1) return showToast('Minimal 1 pegawai harus ada', 'error');
+      appState.employees = appState.employees.filter(e => e.id !== id);
+      saveState(true);
+      renderAll();
+      showToast('Pegawai dihapus', 'warning');
     }
 
     function addCatalogItem(e) {
       e.preventDefault();
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        const name = SecureBackendGateway.sanitizeText(document.getElementById('admCatName').value, 60);
-        const category = document.getElementById('admCatCategory').value === 'CARWASH' ? 'CARWASH' : 'COFFEE';
-        const price = Math.max(0, Number(document.getElementById('admCatPrice').value) || 0);
-        const allowCustomPrice = Boolean(document.getElementById('admCatCustomPrice')?.checked);
-        if (!name || price < 0) return;
-
-        appState.catalog.push({
-          id: (category === 'CARWASH' ? 'cw-' : 'cf-') + Date.now(),
-          name,
-          category,
-          price,
-          allowCustomPrice,
-        });
-        saveState(true);
-        renderAll();
-        showToast('Item katalog ditambahkan');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      if (!canPerform('canAccessAdmin')) return;
+      const name = SecureBackendGateway.sanitizeText(document.getElementById('admCatName').value, 60);
+      const rawCat = document.getElementById('admCatCategory').value;
+      const category = rawCat === 'CARWASH' ? 'CARWASH' : 'COFFEE';
+      const price = Math.max(1, Number(document.getElementById('admCatPrice').value) || 0);
+      const allowCustomPrice = Boolean(document.getElementById('admCatCustomPrice').checked);
+      if (!name) return;
+      appState.catalog.push({ id: 'cat-' + Date.now(), name, category, price, allowCustomPrice });
+      saveState(true);
+      renderAll();
+      showToast('Item katalog ditambahkan');
     }
 
-    // --- EDIT ITEM KATALOG ---
-    let editingCatalogId = null;
-
     function openEditCatalogModal(catId) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        const item = appState.catalog.find(c => c.id === catId);
-        if (!item) return;
-        editingCatalogId = catId;
-
-        document.getElementById('editCatName').value = item.name;
-        document.getElementById('editCatCategory').value = item.category === 'CARWASH' ? 'CARWASH' : 'COFFEE';
-        document.getElementById('editCatPrice').value = Number(item.price) || 0;
-        document.getElementById('editCatCustomPrice').checked = isCustomPriceItem(item);
-
-        const modal = document.getElementById('editCatalogModal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        refreshIcons();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      if (!canPerform('canAccessAdmin')) return;
+      const item = appState.catalog.find(c => c.id === catId);
+      if (!item) return;
+      editingCatalogId = catId;
+      document.getElementById('editCatName').value = item.name;
+      document.getElementById('editCatCategory').value = item.category === 'CARWASH' ? 'CARWASH' : 'COFFEE';
+      document.getElementById('editCatPrice').value = Number(item.price) || 0;
+      document.getElementById('editCatCustomPrice').checked = isCustomPriceItem(item);
+      const modal = document.getElementById('editCatalogModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshIcons();
     }
 
     function closeEditCatalogModal() {
       const modal = document.getElementById('editCatalogModal');
-      if (!modal) return;
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       editingCatalogId = null;
@@ -6170,273 +6084,112 @@
 
     function saveEditedCatalogItem(e) {
       e.preventDefault();
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        if (!editingCatalogId) return;
-        const item = appState.catalog.find(c => c.id === editingCatalogId);
-        if (!item) return;
+      if (!canPerform('canAccessAdmin')) return;
+      const item = appState.catalog.find(c => c.id === editingCatalogId);
+      if (!item) return;
+      const name = SecureBackendGateway.sanitizeText(document.getElementById('editCatName').value, 60);
+      const rawCat = document.getElementById('editCatCategory').value;
+      const category = rawCat === 'CARWASH' ? 'CARWASH' : 'COFFEE';
+      const price = Math.max(0, Number(document.getElementById('editCatPrice').value) || 0);
+      const allowCustomPrice = Boolean(document.getElementById('editCatCustomPrice').checked);
+      if (!name) return showToast('Nama item wajib diisi', 'error');
 
-        const name = SecureBackendGateway.sanitizeText(document.getElementById('editCatName').value, 60);
-        const category = document.getElementById('editCatCategory').value === 'CARWASH' ? 'CARWASH' : 'COFFEE';
-        const price = Math.max(0, Number(document.getElementById('editCatPrice').value) || 0);
-        const allowCustomPrice = Boolean(document.getElementById('editCatCustomPrice')?.checked);
-
-        if (!name || price < 0) {
-          return showToast('Nama item atau harga tidak valid!', 'error');
-        }
-
-        item.name = name;
-        item.category = category;
-        item.price = price;
-        item.allowCustomPrice = allowCustomPrice;
-
-        saveState(true);
-        closeEditCatalogModal();
-        renderAll();
-        showToast(`Item "${name}" berhasil diperbarui!`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      item.name = name;
+      item.category = category;
+      item.price = price;
+      item.allowCustomPrice = allowCustomPrice;
+      saveState(true);
+      closeEditCatalogModal();
+      renderAll();
+      showToast('Item katalog & harga berhasil diperbarui!');
     }
 
-    function deleteCatalogItem(catId) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        appState.catalog = appState.catalog.filter(c => c.id !== catId);
-        saveState(true);
-        renderAll();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+    function deleteCatalogItem(id) {
+      if (!canPerform('canAccessAdmin')) return;
+      appState.catalog = appState.catalog.filter(c => c.id !== id);
+      saveState(true);
+      renderAll();
+      showToast('Item katalog dihapus', 'warning');
     }
 
     function addUserAccount(e) {
       e.preventDefault();
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        const name = SecureBackendGateway.sanitizeText(document.getElementById('admUsrName').value, 50);
-        const username = SecureBackendGateway.sanitizeText(document.getElementById('admUsrUsername').value, 40).toLowerCase().replace(/\s+/g, '');
-        const rawPwd = String(document.getElementById('admUsrPassword').value || '1234').trim() || '1234';
-        const role = document.getElementById('admUsrRole').value === 'OWNER' ? 'OWNER' : 'KASIR';
-
-        if (!name || !username) return showToast('Lengkapi nama dan username!', 'error');
-        if (rawPwd.length < 4) return showToast('Password minimal 4 karakter!', 'error');
-        const dup = appState.users.some(u => String(u.username || '').toLowerCase() === username);
-        if (dup) return showToast(`Username @${username} sudah digunakan!`, 'error');
-
-        appState.users.push({
-          id: 'usr-' + Date.now(),
-          name,
-          username,
-          password: rawPwd,
-          role,
-          position: role === 'OWNER' ? 'Owner' : 'Kasir',
-        });
-        saveState(true);
-        renderAll();
-        showToast(`Akun @${username} berhasil dibuat (password: ${rawPwd})`);
-      } catch (err) {
-        showToast(err.message, 'error');
+      if (!canPerform('canAccessAdmin')) return;
+      const name = SecureBackendGateway.sanitizeText(document.getElementById('admUsrName').value, 50);
+      const username = SecureBackendGateway.sanitizeText(document.getElementById('admUsrUsername').value, 30).toLowerCase().replace(/\s+/g, '.');
+      const password = String(document.getElementById('admUsrPassword').value || '1234').trim() || '1234';
+      const role = document.getElementById('admUsrRole').value === 'OWNER' ? 'OWNER' : 'KASIR';
+      if (!name || !username) return showToast('Nama dan username wajib diisi', 'error');
+      if (password.length < 4) return showToast('Password minimal 4 karakter', 'error');
+      if (appState.users.some(u => u.username.toLowerCase() === username)) {
+        return showToast('Username sudah digunakan akun lain!', 'error');
       }
+
+      appState.users.push({
+        id: 'usr-' + Date.now(),
+        name,
+        username,
+        password,
+        role,
+        position: role === 'OWNER' ? 'Owner' : 'Kasir',
+      });
+      saveState(true);
+      renderAll();
+      showToast(`Akun ${name} (@${username}) dibuat dengan password: ${password}`);
     }
 
-    function updateUserPasswordByOwner(userId, nextPwd) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        const cleanPwd = String(nextPwd || '').trim();
-        if (cleanPwd.length < 4) {
-          renderAll();
-          return showToast('Password minimal 4 karakter!', 'error');
-        }
-        const target = appState.users.find(u => u.id === userId);
-        if (!target) return;
-        target.password = cleanPwd;
-        saveState(true);
-        showToast(`Password akun @${target.username} diperbarui`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+    function updateUserPasswordByOwner(userId, newPwd) {
+      if (!canPerform('canAccessAdmin')) return;
+      const cleaned = String(newPwd || '').trim();
+      if (cleaned.length < 4) return showToast('Password minimal 4 karakter', 'error');
+      const u = appState.users.find(x => x.id === userId);
+      if (u) u.password = cleaned;
+      saveState(true);
+      showToast('Password akun berhasil diperbarui');
     }
 
-    function deleteUserAccount(userId) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessAdmin');
-        if (userId === appState.currentUserId) {
-          return showToast('Tidak dapat menghapus akun yang sedang login!', 'error');
-        }
-        appState.users = appState.users.filter(u => u.id !== userId);
-        saveState(true);
-        renderAll();
-        showToast('Akun user dihapus', 'warning');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+    function deleteUserAccount(id) {
+      if (!canPerform('canAccessAdmin')) return;
+      if (id === appState.currentUserId) return showToast('Tidak dapat menghapus akun yang sedang login', 'error');
+      appState.users = appState.users.filter(u => u.id !== id);
+      saveState(true);
+      renderAll();
+      showToast('Akun user dihapus', 'warning');
     }
 
     function updateStandardDailyMeal(val) {
-      try {
-        SecureBackendGateway.assertAuthorized(true);
-        appState.settings.standardDailyMeal = Math.max(0, Number(val) || 0);
-        saveState(true);
-        renderAll();
-        showToast('Standar uang makan harian diperbarui');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      if (!isOwner()) return;
+      appState.settings.standardDailyMeal = Math.max(0, Number(val) || 0);
+      saveState(true);
+      showToast('Standar uang makan diperbarui');
     }
 
     function toggleNonOwnerPerm(key, checked) {
-      try {
-        SecureBackendGateway.assertAuthorized(true);
-        appState.settings.nonOwnerPermissions[key] = Boolean(checked);
-        saveState(true);
-        renderAll();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    function exportTransactionsGoogleSheet() {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessHistory');
-        if (!window.XLSX) {
-          return showToast('Library XLSX belum termuat', 'error');
-        }
-        const range = appState.historyDateRange;
-        const rows = getFilteredHistoryTransactions().map(t => {
-          const m = calculateTrxMetrics(t);
-          const isCarpetOnly = (t.items || []).length > 0 && (t.items || []).every(
-            it => Boolean(it.carpetOrderId) || isCarpetItem(it)
-          );
-          return {
-            'No. Transaksi': t.id,
-            'Tanggal': t.date,
-            'Jam': t.time,
-            'Pelanggan': t.customer,
-            'Merek Mobil': isCarpetOnly ? 'Cuci Karpet' : (t.carBrand || ''),
-            'Plat Nomor': isCarpetOnly ? '-' : formatPlateLabel(t.plateNumber),
-            'Item': t.items.map(i => `${i.qty}x ${i.name}`).join(', '),
-            'Carwasher': getTrxAllWasherNames(t) || '-',
-            'Metode Bayar': t.paymentMethod,
-            'Omzet Carwash': m.carwashTotal,
-            'Omzet Karpet': m.carpetTotal,
-            'Omzet Kedai': m.coffeeTotal,
-            'Total Transaksi': m.grandTotal,
-            'Fee Pool 30%': m.feePool30,
-          };
-        });
-
-        const wb = XLSX.utils.book_new();
-        const ws = XLSX.utils.json_to_sheet(rows);
-        XLSX.utils.book_append_sheet(wb, ws, 'Riwayat_Transaksi');
-        const fileName = `Riwayat_Transaksi_${range?.start || 'Semua'}_${range?.end || 'Tgl'}.xlsx`;
-        XLSX.writeFile(wb, fileName);
-        showToast(`File ${fileName} berhasil diekspor untuk Google Sheet!`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    function exportPayrollGoogleSheet() {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessPayroll');
-        if (!window.XLSX) {
-          return showToast('Library XLSX belum termuat', 'error');
-        }
-        const range = appState.payrollDateRange || getDefaultPeriodRange();
-        const rows = appState.employees.map(rawEmp => {
-          const sum = calculateEmployeeSummary(rawEmp.id, range);
-          return {
-            'Nama Karyawan': sum.employee.name,
-            'Role': sum.employee.role,
-            'Gaji Fix': sum.fixedSalary,
-            'Fee Cuci (30%)': sum.totalWashFee,
-            'Tambahan Uang Makan': sum.totalMealAdded,
-            'Potongan Kasbon': sum.totalKasbon,
-            'Gaji Bersih': sum.netSalary,
-          };
-        });
-
-        const wb = XLSX.utils.book_new();
-        const ws = XLSX.utils.json_to_sheet(rows);
-        XLSX.utils.book_append_sheet(wb, ws, 'Rekap_Gaji');
-        const fileName = `Rekap_Gaji_${range.start || 'Semua'}_${range.end || 'Tgl'}.xlsx`;
-        XLSX.writeFile(wb, fileName);
-        showToast(`File ${fileName} berhasil diekspor untuk Google Sheet!`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    function exportSingleEmployeeGoogleSheet(empId, range = null) {
-      try {
-        SecureBackendGateway.assertAuthorized(false, 'canAccessPayroll');
-        if (!window.XLSX) {
-          return showToast('Library XLSX belum termuat', 'error');
-        }
-        const activeRange = range || appState.payrollDateRange || getDefaultPeriodRange();
-        const sum = calculateEmployeeSummary(empId, activeRange);
-        const emp = sum.employee;
-
-        const summaryRows = [
-          { 'Keterangan': 'Nama Karyawan', 'Nilai': emp.name },
-          { 'Keterangan': 'Role', 'Nilai': emp.role },
-          { 'Keterangan': 'Periode', 'Nilai': activeRange.start || activeRange.end ? `${activeRange.start || 'Awal'} s/d ${activeRange.end || 'Sekarang'}` : 'Semua Tanggal' },
-          { 'Keterangan': sum.isCarwasher ? 'Fee Cuci (30%)' : 'Gaji Fix', 'Nilai': sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary },
-          { 'Keterangan': 'Tambahan Uang Makan', 'Nilai': sum.totalMealAdded },
-          { 'Keterangan': 'Potongan Kasbon', 'Nilai': -sum.totalKasbon },
-          { 'Keterangan': 'Gaji Bersih', 'Nilai': sum.netSalary },
-        ];
-
-        const wb = XLSX.utils.book_new();
-        const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
-        XLSX.utils.book_append_sheet(wb, wsSummary, 'Ringkasan_Gaji');
-
-        if (sum.isCarwasher && sum.jobs.length > 0) {
-          const jobRows = sum.jobs.map(j => ({
-            'Tanggal': j.date,
-            'Jam': j.time,
-            'Kendaraan / Tiket': [j.carBrand, j.plateNumber].filter(Boolean).join(' • ') || 'Cuci Karpet',
-            'Layanan': j.serviceNames,
-            'Tarif': j.vehiclePrice,
-            'Fee 30%': j.feePool30,
-            'Tim Pencuci': j.washerNames,
-            'Bagian Fee': j.share,
-          }));
-          const wsJobs = XLSX.utils.json_to_sheet(jobRows);
-          XLSX.utils.book_append_sheet(wb, wsJobs, 'Rincian_Cuci');
-        }
-
-        const fileName = `${buildAutoPdfBaseName(emp.name, activeRange.start, activeRange.end)}.xlsx`;
-        XLSX.writeFile(wb, fileName);
-        showToast(`File ${fileName} berhasil diekspor!`);
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      if (!isOwner()) return;
+      appState.settings.nonOwnerPermissions[key] = checked;
+      saveState(true);
+      showToast('Hak akses diperbarui');
     }
 
     function populateCarBrandDatalist() {
       const dl = document.getElementById('carBrandDatalist');
       if (!dl) return;
-      const brands = getCombinedCarBrands();
-      dl.innerHTML = brands.map(b => `<option value="${escapeHtml(b)}"></option>`).join('');
+      dl.innerHTML = getCombinedCarBrands().map(b => `<option value="${escapeHtml(b)}"></option>`).join('');
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    // Inisialisasi aplikasi saat halaman dimuat
+    (async function initApp() {
       populateCarBrandDatalist();
-      applyThermalPaperStyle();
+      applyThermalPrintPageStyle(appState.settings?.thermalPrinter?.paperWidth || '58mm');
       renderAll();
 
-      if (GoogleSheetDatabase.isConfigured()) {
-        GoogleSheetDatabase.pullFromSpreadsheet(true).then(() => {
-          if (appState.settings.googleSheetSync?.autoUpdateCarBrandsOnBoot !== false) {
-            GoogleSheetDatabase.refreshVehicleDatabaseOnDeploy(true);
-          }
-        });
-      } else if (appState.settings.googleSheetSync?.autoUpdateCarBrandsOnBoot !== false) {
-        GoogleSheetDatabase.refreshVehicleDatabaseOnDeploy(true);
+      if (appState.settings.googleSheetSync?.autoUpdateCarBrandsOnBoot !== false) {
+        await GoogleSheetDatabase.refreshVehicleDatabaseOnDeploy(true);
       }
-    });
+      if (GoogleSheetDatabase.isConfigured()) {
+        await GoogleSheetDatabase.pullFromSpreadsheet(true);
+      }
+    })();
   </script>
 </body>
 </html>
