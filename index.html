@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light only" />
   <meta name="supported-color-schemes" content="light" />
-  <title id="browserPageTitle">iZZiLife POS — Carwash & Coffee</title>
+  <title id="browserPageTitle">POS Ombak - Carwash</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -260,7 +260,7 @@
         <div id="loginBrandLogoBox" class="w-12 h-12 rounded-2xl bg-brandIndigo text-white mx-auto flex items-center justify-center shadow-md overflow-hidden">
           <i data-lucide="sparkles" class="w-6 h-6"></i>
         </div>
-        <h1 id="loginBrandTitle" class="text-xl font-extrabold text-slate-900 tracking-tight">iZZiLife POS</h1>
+        <h1 id="loginBrandTitle" class="text-xl font-extrabold text-slate-900 tracking-tight"> POS</h1>
         <p id="loginBrandSubtitle" class="text-xs text-slate-500">Carwash & Coffee • Masuk menggunakan akun masing-masing</p>
       </div>
 
@@ -332,7 +332,7 @@
               <i data-lucide="sparkles" class="w-5 h-5"></i>
             </div>
             <div class="min-w-0">
-              <span id="sidebarBrandTitle" class="text-sm font-extrabold tracking-tight text-slate-900 block leading-tight truncate">iZZiLife POS</span>
+              <span id="sidebarBrandTitle" class="text-sm font-extrabold tracking-tight text-slate-900 block leading-tight truncate"> POS</span>
               <span id="sidebarBrandSubtitle" class="text-[11px] font-medium text-slate-400 mt-0.5 block truncate">Carwash & Coffee</span>
             </div>
           </div>
@@ -1027,7 +1027,7 @@
 
     function getAppBranding() {
       const b = appState?.settings?.appBranding || {};
-      const appName = String(b.appName || '').trim() || 'iZZiLife POS';
+      const appName = String(b.appName || '').trim() || 'Ombak POS';
       const appSubtitle = String(b.appSubtitle || '').trim() || 'Carwash & Coffee';
       const logoDataUrl = String(b.logoDataUrl || '').trim();
       return { appName, appSubtitle, logoDataUrl };
@@ -1408,7 +1408,7 @@
     // =========================================================================
     // 4. STATE AWAL & PENYIMPANAN LOKAL
     // =========================================================================
-    const STORAGE_KEY = 'izzilife_pos_clean_v9';
+    const STORAGE_KEY = 'Ombak_pos_clean_v9';
     const INIT_TODAY = getSystemDateStr();
     const INIT_MONTH_START = `${INIT_TODAY.slice(0, 7)}-01`;
 
@@ -1444,7 +1444,7 @@
 
       settings: {
         appBranding: {
-          appName: 'iZZiLife POS',
+          appName: 'Ombak POS',
           appSubtitle: 'Carwash & Coffee',
           logoDataUrl: '',
         },
@@ -1457,7 +1457,7 @@
           lastBrandUpdate: '',
         },
         thermalPrinter: {
-          storeName: 'iZZiLife POS & Carwash',
+          storeName: 'Ombak POS & Carwash',
           storeSubtitle: 'Carwash & Coffee Shop',
           storeAddress: 'Jl. Sudirman No. 88, Pekanbaru',
           storePhone: '0812-3456-7890',
@@ -1659,8 +1659,8 @@
       try {
         const raw =
           localStorage.getItem(STORAGE_KEY) ||
-          localStorage.getItem('izzilife_pos_clean_v8') ||
-          localStorage.getItem('izzilife_pos_clean_v7');
+          localStorage.getItem('Ombak_pos_clean_v8') ||
+          localStorage.getItem('Ombak_pos_clean_v7');
         if (!raw) return cloneObj(DEFAULT_STATE);
         const parsed = JSON.parse(raw);
         const merged = {
@@ -4211,7 +4211,7 @@
                       type="text"
                       required
                       value="${escapeHtml(branding.appName)}"
-                      placeholder="iZZiLife POS"
+                      placeholder="Ombak POS"
                       class="w-full px-3 py-1.5 rounded-xl font-bold bg-white text-slate-900"
                     />
                   </div>
@@ -4453,7 +4453,7 @@
     function saveAppBrandingSettings(e) {
       e.preventDefault();
       if (!isOwner()) return;
-      const appName = SecureBackendGateway.sanitizeText(document.getElementById('appBrandNameInput')?.value, 45) || 'iZZiLife POS';
+      const appName = SecureBackendGateway.sanitizeText(document.getElementById('appBrandNameInput')?.value, 45) || 'Ombak POS';
       const appSubtitle = SecureBackendGateway.sanitizeText(document.getElementById('appBrandSubtitleInput')?.value, 60) || 'Carwash & Coffee';
       appState.settings.appBranding = {
         ...appState.settings.appBranding,
@@ -4992,7 +4992,7 @@
         <div class="thermal-receipt-sheet ${widthClass} mx-auto text-[11px] leading-snug text-slate-900">
           <div class="text-center border-b border-dashed border-slate-400 pb-2 mb-2">
             ${tp.logoDataUrl ? `<img src="${tp.logoDataUrl}" alt="Logo" class="h-10 mx-auto mb-1 object-contain" />` : ''}
-            <div class="font-extrabold text-sm tracking-tight">${escapeHtml(tp.storeName || 'iZZiLife POS & Carwash')}</div>
+            <div class="font-extrabold text-sm tracking-tight">${escapeHtml(tp.storeName || 'Ombak POS & Carwash')}</div>
             ${tp.storeSubtitle ? `<div class="text-[10px]">${escapeHtml(tp.storeSubtitle)}</div>` : ''}
             ${tp.storeAddress ? `<div class="text-[10px]">${escapeHtml(tp.storeAddress)}</div>` : ''}
             ${tp.storePhone ? `<div class="text-[10px]">Telp: ${escapeHtml(tp.storePhone)}</div>` : ''}
@@ -5147,7 +5147,7 @@
       if (!isOwner()) return;
       appState.settings.thermalPrinter = {
         ...appState.settings.thermalPrinter,
-        storeName: SecureBackendGateway.sanitizeText(document.getElementById('tpStoreName').value, 60) || 'iZZiLife POS',
+        storeName: SecureBackendGateway.sanitizeText(document.getElementById('tpStoreName').value, 60) || 'Ombak POS',
         storeSubtitle: SecureBackendGateway.sanitizeText(document.getElementById('tpStoreSub').value, 60),
         storeAddress: SecureBackendGateway.sanitizeText(document.getElementById('tpStoreAddress').value, 90),
         storePhone: SecureBackendGateway.sanitizeText(document.getElementById('tpStorePhone').value, 30),
@@ -5573,7 +5573,7 @@
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.json_to_sheet(rows);
         XLSX.utils.book_append_sheet(wb, ws, 'Riwayat_Transaksi');
-        XLSX.writeFile(wb, `iZZiLife_Riwayat_Transaksi_${getSystemDateStr()}.xlsx`);
+        XLSX.writeFile(wb, `Ombak_Riwayat_Transaksi_${getSystemDateStr()}.xlsx`);
         showToast('File Google Sheet Riwayat Transaksi berhasil diunduh!');
       } catch (err) {
         showToast('Gagal export Google Sheet', 'error');
@@ -5622,7 +5622,7 @@
         });
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jobRows), 'Rincian_Fee_Cuci');
 
-        XLSX.writeFile(wb, `iZZiLife_Rekap_Gaji_${getSystemDateStr()}.xlsx`);
+        XLSX.writeFile(wb, `Ombak_Rekap_Gaji_${getSystemDateStr()}.xlsx`);
         showToast('Rekap Slip Gaji berhasil diunduh ke format Google Sheet!');
       } catch (err) {
         showToast('Gagal export Rekap Slip Gaji', 'error');
@@ -5662,7 +5662,7 @@
           XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailJobs), 'Rincian_Fee_Cuci');
         }
 
-        XLSX.writeFile(wb, `iZZiLife_Gaji_${emp.name.replace(/\s+/g, '_')}_${getSystemDateStr()}.xlsx`);
+        XLSX.writeFile(wb, `Ombak_Gaji_${emp.name.replace(/\s+/g, '_')}_${getSystemDateStr()}.xlsx`);
         showToast(`Sheet gaji ${emp.name} berhasil diunduh!`);
       } catch (err) {
         showToast('Gagal export sheet karyawan', 'error');
