@@ -4680,23 +4680,31 @@
                   </button>
                 </div>
 
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span class="font-semibold text-slate-600">Sinkronisasi Terakhir:</span>
+                  <span class="font-extrabold text-slate-800">${escapeHtml(GoogleSheetDatabase.lastSyncTime || 'Belum tersinkronisasi di sesi ini')}</span>
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                  <button type="submit" class="py-2 rounded-xl bg-brandIndigo hover:bg-brandIndigoDark text-white font-extrabold">
-                    Simpan Koneksi
+                  <button type="submit" class="py-2.5 px-3 rounded-xl bg-brandIndigo hover:bg-brandIndigoDark text-white font-extrabold flex items-center justify-center gap-1.5">
+                    <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                    <span>Simpan Koneksi</span>
                   </button>
                   <button
                     type="button"
                     onclick="GoogleSheetDatabase.pushToSpreadsheet(false)"
-                    class="py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold"
+                    class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center justify-center gap-1.5"
                   >
-                    Kirim ke Sheet
+                    <i data-lucide="upload-cloud" class="w-3.5 h-3.5"></i>
+                    <span>Sinkron Database → Web App</span>
                   </button>
                   <button
                     type="button"
                     onclick="GoogleSheetDatabase.pullFromSpreadsheet(false)"
-                    class="py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-extrabold"
+                    class="py-2.5 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-extrabold flex items-center justify-center gap-1.5"
                   >
-                    Tarik dari Sheet
+                    <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i>
+                    <span>Tarik dari Database</span>
                   </button>
                 </div>
               </form>
