@@ -1029,6 +1029,13 @@
       try { localStorage.setItem('ombak_pos_state_v1', JSON.stringify(appState)); } catch (e) {}
       schedulePushToGoogleSheet();
     }
+
+    function updateHeaderSyncBadge(status) {
+      sheetSyncStatus = status || 'LOCAL';
+      const dot = document.getElementById('headerSyncDot');
+      const txt = document.getElementById('headerSyncText');
+      if (!dot || !txt) return;
+      const hasUrl = Boolean((appState.settings?.googleSheetUrl || '').trim());
       if (status === 'SYNCING') {
         dot.className = 'w-2 h-2 rounded-full bg-sky-500 animate-pulse shrink-0';
         txt.textContent = 'Sync...';
