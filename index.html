@@ -925,6 +925,41 @@
     let appState = loadAppState();
     sheetSyncStatus = (appState.settings?.googleSheetUrl || '').trim() ? 'local' : 'local';
 
+    function loadAppState() {
+      const def = createDefaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return def;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return def;
+        return {
+          ...def,
+          ...parsed,
+          settings: {
+            ...def.settings,
+            ...(parsed.settings || {}),
+            appBranding: { ...def.settings.appBranding, ...(parsed.settings?.appBranding || {}) },
+            receipt: { ...def.settings.receipt, ...(parsed.settings?.receipt || {}) },
+            printer: { ...def.settings.printer, ...(parsed.settings?.printer || {}) },
+            nonOwnerPermissions: { ...def.settings.nonOwnerPermissions, ...(parsed.settings?.nonOwnerPermissions || {}) },
+          },
+          users: Array.isArray(parsed.users) && parsed.users.length > 0 ? parsed.users.map(normalizeUser) : def.users,
+          employees: Array.isArray(parsed.employees) ? parsed.employees : def.employees,
+          catalog: Array.isArray(parsed.catalog) ? parsed.catalog : def.catalog,
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : def.transactions,
+          carQueue: Array.isArray(parsed.carQueue) ? parsed.carQueue : def.carQueue,
+          carpetOrders: Array.isArray(parsed.carpetOrders) ? parsed.carpetOrders : def.carpetOrders,
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : def.expenses,
+          mealLogs: Array.isArray(parsed.mealLogs) ? parsed.mealLogs : def.mealLogs,
+          kasbonLogs: Array.isArray(parsed.kasbonLogs) ? parsed.kasbonLogs : def.kasbonLogs,
+          deletedIds: parsed.deletedIds && typeof parsed.deletedIds === 'object' ? parsed.deletedIds : {},
+          cart: parsed.cart && typeof parsed.cart === 'object' ? { ...def.cart, ...parsed.cart } : def.cart,
+        };
+      } catch (e) {
+        return def;
+      }
+    }
+
     function saveAppState(skipPush = true) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
@@ -2604,18 +2639,9 @@
                       <td class="py-2.5 px-3 text-right font-extrabold text-rose-600">${formatRupiah(ex.amount)}</td>
                       <td class="py-2.5 px-3 text-right"><button type="button" onclick="markDeleted('expenses','${escapeJsAttr(ex.id)}'); appState.expenses=appState.expenses.filter(x=>x.id!=='${escapeJsAttr(ex.id)}'); renderAll(); showToast('Pengeluaran dihapus','warning');" class="text-rose-600 font-bold hover:underline">Hapus</button></td>
                     </tr>`).join('')}
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.mealLogs.map(m => { const name = appState.employees.find(e=>e.id===m.employeeId)?.name || 'Pegawai'; const add = Math.max(0, stdMeal - (Number(m.amountTaken)||0)); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div><b>${escapeHtml(name)}</b> • ${escapeHtml(m.date)}<div class="text-slate-500">Diambil: ${formatRupiah(m.amountTaken)} • Masuk gaji: <b class="text-emerald-600">+${formatRupiah(add)}</b></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('MEAL','${escapeJsAttr(m.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); renderAll();" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
-          </div>
-          <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
-            <h3 class="text-sm font-extrabold text-slate-900">Catatan Kasbon Pegawai</h3>
-            <form onsubmit="appState.kasbonLogs.unshift({id:'KB-'+Date.now(),employeeId:document.getElementById('kbEmp').value,date:document.getElementById('kbDate').value,amount:Number(document.getElementById('kbAmt').value)||0}); renderAll(); showToast('Kasbon dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <select id="kbEmp" class="px-2.5 py-2 rounded-xl font-bold">${empOpts}</select>
-              <input id="kbDate" type="date" value="${getSystemDateStr()}" required class="px-2.5 py-2 rounded-xl font-bold" />
-              <input id="kbAmt" type="number" min="1000" step="1000" placeholder="Nominal" required class="px-2.5 py-2 rounded-xl font-bold" />
-              <button type="submit" class="sm:col-span-3 py-2 rounded-xl btn-rose font-extrabold">+ Catat Kasbon</button>
-            </form>
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.kasbonLogs.map(k => { const name = appState.employees.find(e=>e.id===k.employeeId)?.name || 'Pegawai'; return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div><b>${escapeHtml(name)}</b> • ${escapeHtml(k.date)}<div class="text-rose-600 font-extrabold">-${formatRupiah(k.amount)}</div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('KASBON','${escapeJsAttr(k.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('kasbonLogs','${escapeJsAttr(k.id)}'); appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); renderAll();" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
-          </div>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>`;
     }
