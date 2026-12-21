@@ -2711,23 +2711,23 @@
                 <button type="button" onclick="addBulkMealAllowance()" class="px-2.5 py-1.5 rounded-lg btn-amber text-xs font-extrabold">+ Massal</button>
               </div>
             </div>
-            <form onsubmit="appState.mealLogs.unshift({id:'ML-'+Date.now(),employeeId:document.getElementById('mlEmp').value,date:document.getElementById('mlDate').value,amountTaken:Number(document.getElementById('mlTaken').value)||0}); renderAll(); showToast('Uang makan dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <form onsubmit="appState.mealLogs.unshift({id:'ML-'+Date.now(),employeeId:document.getElementById('mlEmp').value,date:document.getElementById('mlDate').value,amountTaken:Number(document.getElementById('mlTaken').value)||0}); syncAction(); renderAll(); showToast('Uang makan dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select id="mlEmp" class="px-2.5 py-2 rounded-xl font-bold">${empOpts}</select>
               <input id="mlDate" type="date" value="${getSystemDateStr()}" required class="px-2.5 py-2 rounded-xl font-bold" />
               <input id="mlTaken" type="number" min="0" step="1000" value="0" class="px-2.5 py-2 rounded-xl font-bold" />
               <button type="submit" class="sm:col-span-3 py-2 rounded-xl brand-btn font-extrabold">+ Catat Uang Makan</button>
             </form>
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.mealLogs.map(m => { const name = appState.employees.find(e=>e.id===m.employeeId)?.name || 'Pegawai'; const add = Math.max(0, stdMeal - (Number(m.amountTaken)||0)); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div><b>${escapeHtml(name)}</b> • ${escapeHtml(m.date)}<div class="text-slate-500">Diambil: ${formatRupiah(m.amountTaken)} • Masuk gaji: <b class="text-emerald-600">+${formatRupiah(add)}</b></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('MEAL','${escapeJsAttr(m.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); renderAll();" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.mealLogs.map(m => { const name = appState.employees.find(e=>e.id===m.employeeId)?.name || 'Pegawai'; const add = Math.max(0, stdMeal - (Number(m.amountTaken)||0)); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div><b>${escapeHtml(name)}</b> • ${escapeHtml(m.date)}<div class="text-slate-500">Diambil: ${formatRupiah(m.amountTaken)} • Masuk gaji: <b class="text-emerald-600">+${formatRupiah(add)}</b></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('MEAL','${escapeJsAttr(m.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); renderAll();" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
           </div>
           <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
             <h3 class="text-sm font-extrabold text-slate-900">Catatan Kasbon Pegawai</h3>
-            <form onsubmit="appState.kasbonLogs.unshift({id:'KB-'+Date.now(),employeeId:document.getElementById('kbEmp').value,date:document.getElementById('kbDate').value,amount:Number(document.getElementById('kbAmt').value)||0}); renderAll(); showToast('Kasbon dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <form onsubmit="appState.kasbonLogs.unshift({id:'KB-'+Date.now(),employeeId:document.getElementById('kbEmp').value,date:document.getElementById('kbDate').value,amount:Number(document.getElementById('kbAmt').value)||0}); syncAction(); renderAll(); showToast('Kasbon dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select id="kbEmp" class="px-2.5 py-2 rounded-xl font-bold">${empOpts}</select>
               <input id="kbDate" type="date" value="${getSystemDateStr()}" required class="px-2.5 py-2 rounded-xl font-bold" />
               <input id="kbAmt" type="number" min="1000" step="1000" placeholder="Nominal" required class="px-2.5 py-2 rounded-xl font-bold" />
               <button type="submit" class="sm:col-span-3 py-2 rounded-xl btn-rose font-extrabold">+ Catat Kasbon</button>
             </form>
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.kasbonLogs.map(k => { const name = appState.employees.find(e=>e.id===k.employeeId)?.name || 'Pegawai'; return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div><b>${escapeHtml(name)}</b> • ${escapeHtml(k.date)}<div class="text-rose-600 font-extrabold">-${formatRupiah(k.amount)}</div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('KASBON','${escapeJsAttr(k.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); renderAll();" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.kasbonLogs.map(k => { const name = appState.employees.find(e=>e.id===k.employeeId)?.name || 'Pegawai'; return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div><b>${escapeHtml(name)}</b> • ${escapeHtml(k.date)}<div class="text-rose-600 font-extrabold">-${formatRupiah(k.amount)}</div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('KASBON','${escapeJsAttr(k.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('kasbonLogs','${escapeJsAttr(k.id)}'); appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); renderAll();" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
           </div>
         </div>`;
     }
@@ -2783,7 +2783,7 @@
     function buildAdminEmployeesPage() {
       return `
         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-          <form onsubmit="const r=document.getElementById('newEmpRole').value; appState.employees.push({id:'emp-'+Date.now(),name:document.getElementById('newEmpName').value.trim(),roleType:r,role:r==='KASIR'?'Kasir':'Carwasher',fixedSalary:r==='KASIR'?1500000:0,getsMealAllowance:true}); renderAll(); showToast('Pegawai ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <form onsubmit="const r=document.getElementById('newEmpRole').value; appState.employees.push({id:'emp-'+Date.now(),name:document.getElementById('newEmpName').value.trim(),roleType:r,role:r==='KASIR'?'Kasir':'Carwasher',fixedSalary:r==='KASIR'?1500000:0,getsMealAllowance:true}); syncAction(); renderAll(); showToast('Pegawai ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <input id="newEmpName" type="text" required placeholder="Nama pegawai baru" class="px-3 py-2 rounded-xl font-bold" />
             <select id="newEmpRole" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASHER">Carwasher (Fee 30%)</option><option value="KASIR">Kasir (Gaji Tetap)</option></select>
             <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah Pegawai</button>
@@ -2796,12 +2796,12 @@
                   <div class="text-slate-500">${e.roleType === 'KASIR' ? `Kasir • Gaji Fix: <b>${formatRupiah(e.fixedSalary)}</b>` : 'Carwasher • Fee 30%'} • Uang Makan: ${e.getsMealAllowance ? 'Aktif' : 'Nonaktif'}</div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                  <select onchange="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.roleType=this.value; x.role=this.value==='KASIR'?'Kasir':'Carwasher'; if(this.value==='KASIR'&&!x.fixedSalary)x.fixedSalary=1500000; if(this.value==='CARWASHER')x.fixedSalary=0; renderAll();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 font-bold">
+                  <select onchange="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.roleType=this.value; x.role=this.value==='KASIR'?'Kasir':'Carwasher'; if(this.value==='KASIR'&&!x.fixedSalary)x.fixedSalary=1500000; if(this.value==='CARWASHER')x.fixedSalary=0; syncAction(); renderAll();" class="px-2.5 py-1.5 rounded-xl border border-slate-200 font-bold">
                     <option value="CARWASHER" ${e.roleType === 'CARWASHER' ? 'selected' : ''}>Carwasher</option>
                     <option value="KASIR" ${e.roleType === 'KASIR' ? 'selected' : ''}>Kasir</option>
                   </select>
-                  ${e.roleType === 'KASIR' ? `<input type="number" min="0" step="50000" value="${Number(e.fixedSalary) || 0}" onchange="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.fixedSalary=Number(this.value)||0; renderAll();" class="w-28 px-2.5 py-1.5 rounded-xl border border-slate-200 text-right font-extrabold" title="Gaji Fix Bulanan" />` : ''}
-                  <button type="button" onclick="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.getsMealAllowance=!x.getsMealAllowance; renderAll();" class="px-3 py-1.5 rounded-xl font-extrabold ${e.getsMealAllowance ? 'bg-emerald-500 hover:bg-emerald-600 text-white border border-emerald-600' : 'bg-rose-500 hover:bg-rose-600 text-white border border-rose-600'}">Uang Makan</button>
+                  ${e.roleType === 'KASIR' ? `<input type="number" min="0" step="50000" value="${Number(e.fixedSalary) || 0}" onchange="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.fixedSalary=Number(this.value)||0; syncAction(); renderAll();" class="w-28 px-2.5 py-1.5 rounded-xl border border-slate-200 text-right font-extrabold" title="Gaji Fix Bulanan" />` : ''}
+                  <button type="button" onclick="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.getsMealAllowance=!x.getsMealAllowance; syncAction(); renderAll();" class="px-3 py-1.5 rounded-xl font-extrabold ${e.getsMealAllowance ? 'bg-emerald-500 hover:bg-emerald-600 text-white border border-emerald-600' : 'bg-rose-500 hover:bg-rose-600 text-white border border-rose-600'}">Uang Makan</button>
                   <button type="button" onclick="markDeleted('employees','${escapeJsAttr(e.id)}'); appState.employees=appState.employees.filter(i=>i.id!=='${escapeJsAttr(e.id)}'); renderAll();" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>
                 </div>
               </div>`).join('') || '<div class="p-6 text-center text-slate-400">Belum ada pegawai.</div>'}
@@ -2812,7 +2812,7 @@
     function buildAdminCatalogPage() {
       return `
         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-          <form onsubmit="appState.catalog.push({id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}); renderAll(); showToast('Item ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <form onsubmit="appState.catalog.push({id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}); syncAction(); renderAll(); showToast('Item ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             <input id="newCatName" type="text" required placeholder="Nama layanan / menu" class="px-3 py-2 rounded-xl font-bold" />
             <select id="newCatType" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASH">Carwash</option><option value="FnB">F&B</option></select>
             <input id="newCatPrice" type="number" min="0" step="1000" required placeholder="Harga" class="px-3 py-2 rounded-xl font-bold" />
@@ -2869,7 +2869,7 @@
                   </div>
                   <div class="flex items-center gap-2">
                     <span class="text-slate-500 font-bold">Password:</span>
-                    <input type="text" value="${escapeHtml(u.password)}" onchange="const t=appState.users.find(x=>x.id==='${escapeJsAttr(u.id)}'); if(t){t.password=this.value.trim()||'1234'; showToast('Password diperbarui');}" class="w-24 px-2.5 py-1.5 rounded-xl border border-slate-200 font-bold" />
+                    <input type="text" value="${escapeHtml(u.password)}" onchange="const t=appState.users.find(x=>x.id==='${escapeJsAttr(u.id)}'); if(t){t.password=this.value.trim()||'1234'; syncAction(); showToast('Password diperbarui');}" class="w-24 px-2.5 py-1.5 rounded-xl border border-slate-200 font-bold" />
                     ${!isSelf ? `<button type="button" onclick="markDeleted('users','${escapeJsAttr(u.id)}'); appState.users=appState.users.filter(x=>x.id!=='${escapeJsAttr(u.id)}'); renderAll(); showToast('User dihapus','warning');" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>` : ''}
                   </div>
                 </div>`;
