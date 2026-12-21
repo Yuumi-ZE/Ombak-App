@@ -265,9 +265,9 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <button type="button" onclick="showToast('Preview berjalan di Mode Lokal (semua perubahan tersimpan di sesi ini).', 'warning')" title="Status Sinkronisasi Database" class="sync-pill inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700">
-            <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-            <span class="truncate max-w-[100px] sm:max-w-none">Mode Lokal</span>
+          <button type="button" id="headerSyncPillBtn" onclick="testGoogleSheetConnection()" title="Status Sinkronisasi Database (Klik untuk Tes Koneksi)" class="sync-pill inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700">
+            <span id="headerSyncDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+            <span id="headerSyncText" class="truncate max-w-[110px] sm:max-w-none">Mode Lokal</span>
           </button>
 
           <button type="button" onclick="openAccountProfileModal()" class="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/75 hover:bg-indigo-50/80 border border-indigo-200/60">
@@ -981,6 +981,73 @@
     let activeDetailEmpId = null;
     let receiptModalCloseRedirect = null;
     let receiptModalPrintLabel = 'struk thermal 58mm';
+    let sheetSyncStatus = 'LOCAL'; // 'LOCAL' | 'SYNCING' | 'SUCCESS' | 'ERROR'
+
+    function updateHeaderSyncBadge(status = sheetSyncStatus) {
+      sheetSyncStatus = status;
+      const dot = document.getElementById('headerSyncDot');
+      const txt = document.getElementById('headerSyncText');
+      if (!dot || !txt) return;
+      const hasUrl = Boolean((appState.settings?.googleSheetUrl || '').trim());
+      if (!hasUrl && status !== 'SYNCING') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        txt.textContent = 'Mode Lokal';
+        return;
+      }
+      if (status === 'SYNCING') {
+        dot.className = 'w-2 h-2 rounded-full bg-sky-500 animate-pulse shrink-0';
+        txt.textContent = 'Sync...';
+      } else if (status === 'SUCCESS') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        txt.textContent = 'Sync Sukses';
+      } else if (status === 'ERROR') {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+        txt.textContent = 'Gagal Sync';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        txt.textContent = hasUrl ? 'Siap Sync' : 'Mode Lokal';
+      }
+    }
+
+    async function saveGoogleSheetUrl() {
+      const inp = document.getElementById('setSheetUrl');
+      const url = (inp ? inp.value : '').trim();
+      appState.settings.googleSheetUrl = url;
+      saveAppState();
+      if (!url) {
+        updateHeaderSyncBadge('LOCAL');
+        showToast('URL dikosongkan. Kembali ke Mode Lokal.', 'warning');
+        return;
+      }
+      showToast('URL Google Spreadsheet disimpan! Memulai sinkronisasi...');
+      await testGoogleSheetConnection();
+    }
+
+    async function testGoogleSheetConnection() {
+      const inp = document.getElementById('setSheetUrl');
+      const url = (inp ? inp.value : (appState.settings?.googleSheetUrl || '')).trim();
+      if (!url) {
+        updateHeaderSyncBadge('LOCAL');
+        showToast('Masukkan Web App URL Google Spreadsheet terlebih dahulu.', 'warning');
+        return;
+      }
+      appState.settings.googleSheetUrl = url;
+      saveAppState();
+      updateHeaderSyncBadge('SYNCING');
+      try {
+        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+        if (res.ok || res.type === 'opaque') {
+          updateHeaderSyncBadge('SUCCESS');
+          showToast('Sinkronisasi Google Spreadsheet sukses!');
+        } else {
+          updateHeaderSyncBadge('ERROR');
+          showToast(`Gagal sync (HTTP ${res.status}). Periksa URL Web App.`, 'error');
+        }
+      } catch (err) {
+        updateHeaderSyncBadge('ERROR');
+        showToast('Gagal terhubung ke Google Spreadsheet. Pastikan URL benar & izin akses "Anyone".', 'error');
+      }
+    }
 
     // BUG FIX #6: fallback password konsisten '123'
     function normalizeUser(u) { return { ...u, password: String(u.password || '123') }; }
@@ -1262,6 +1329,7 @@
 
       if (!canAccessPage(appState.activePage)) appState.activePage = 'dashboard';
       renderSidebarAndHeader();
+      updateHeaderSyncBadge(sheetSyncStatus);
 
       const c = document.getElementById('pageContainer');
       const p = appState.activePage;
@@ -2824,8 +2892,8 @@
             <div class="space-y-2">
               <input id="setSheetUrl" type="url" value="${escapeHtml(sheetUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
               <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="appState.settings.googleSheetUrl=document.getElementById('setSheetUrl').value.trim(); saveAppState(); showToast('URL Google Spreadsheet disimpan!');" class="px-4 py-2 rounded-xl btn-emerald font-extrabold">Simpan URL</button>
-                <button type="button" onclick="showToast('Sinkronisasi aktif saat dijalankan di luar preview sandbox.', 'warning');" class="px-4 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-700">Tes Koneksi</button>
+                <button type="button" onclick="saveGoogleSheetUrl()" class="px-4 py-2 rounded-xl btn-emerald font-extrabold">Simpan URL</button>
+                <button type="button" onclick="testGoogleSheetConnection()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-700">Tes Koneksi</button>
               </div>
             </div>
           </div>
