@@ -972,7 +972,11 @@
     function syncAction() {
       saveAppState(true);
       if ((appState.settings?.googleSheetUrl || '').trim()) {
-        schedulePushToGoogleSheet();
+        if (sheetPushTimer) {
+          clearTimeout(sheetPushTimer);
+          sheetPushTimer = null;
+        }
+        pushStateToGoogleSheet(false);
       }
     }
 
