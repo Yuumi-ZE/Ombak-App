@@ -645,53 +645,53 @@
 
   <script>
     // =========================================================================
-    // 1. INLINE LUCIDE-STYLE SVG ICONS (tanpa CDN eksternal)
+    // 1. IKON INLINE SVG (TANPA DEPENDENSI EKSTERNAL)
     // =========================================================================
-    const ICON_PATHS = {
-      'sparkles': '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+    const SVG_PATHS = {
       'user': '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
       'lock': '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
       'eye': '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
       'eye-off': '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>',
       'log-in': '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/>',
       'log-out': '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
-      'menu': '<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>',
       'x': '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-      'layout-grid': '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
-      'store': '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/>',
-      'receipt-text': '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/>',
-      'file-spreadsheet': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8"/><path d="M8 17h8"/>',
-      'scale': '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
-      'wallet': '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
-      'users': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-      'tag': '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
-      'user-cog': '<circle cx="18" cy="15" r="3"/><circle cx="9" cy="7" r="4"/><path d="M10 15H6a4 4 0 0 0-4 4v2"/>',
-      'settings': '<circle cx="12" cy="12" r="3"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
-      'key-round': '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+      'menu': '<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>',
+      'key-round': '<path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
       'chevron-right': '<path d="m9 18 6-6-6-6"/>',
       'chevron-left': '<path d="m15 18-6-6 6-6"/>',
       'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
       'arrow-left': '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+      'sparkles': '<path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>',
+      'layout-grid': '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+      'store': '<path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/>',
+      'receipt-text': '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M13 16H8"/>',
+      'receipt': '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/>',
+      'file-spreadsheet': '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/>',
+      'file-text': '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/>',
+      'scale': '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+      'wallet': '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
+      'users': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+      'tag': '<path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/>',
+      'user-cog': '<circle cx="18" cy="15" r="3"/><circle cx="9" cy="7" r="4"/><path d="M10 15H6a4 4 0 0 0-4 4v2"/><path d="m21.7 16.4-.9-.3"/><path d="m15.2 13.9-.9-.3"/><path d="m16.6 18.7.3-.9"/><path d="m19.1 12.2.3-.9"/>',
+      'settings': '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
       'car': '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
-      'layers': '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>',
-      'coffee': '<path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/>',
-      'badge-percent': '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6"/><path d="M9 9h.01"/><path d="M15 15h.01"/>',
+      'layers': '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+      'coffee': '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/>',
+      'badge-percent': '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="M9 9h.01"/><path d="M15 15h.01"/>',
       'arrow-down-circle': '<circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="m8 12 4 4 4-4"/>',
-      'printer': '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+      'shopping-cart': '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+      'printer': '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/>',
       'pencil': '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
       'trash-2': '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
-      'shopping-cart': '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
       'search': '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
       'plus-circle': '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>',
-      'file-text': '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
-      'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
       'check-circle-2': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
-      'receipt': '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/>',
+      'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
     };
 
     function icon(name, cls = 'w-4 h-4') {
-      const inner = ICON_PATHS[name] || ICON_PATHS['sparkles'];
-      return `<svg class="${cls} shrink-0 inline-block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+      const p = SVG_PATHS[name] || SVG_PATHS['sparkles'];
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${cls} inline-block shrink-0">${p}</svg>`;
     }
 
     function refreshStaticIcons() {
@@ -703,8 +703,14 @@
     }
 
     // =========================================================================
-    // 2. UTILITAS
+    // 2. UTILITAS FORMAT, TANGGAL, KEAMANAN & MODAL
     // =========================================================================
+    const STORAGE_KEY = 'ombak_pos_state_v1';
+
+    function formatRupiah(n) {
+      const num = Math.round(Number(n) || 0);
+      return 'Rp ' + num.toLocaleString('id-ID');
+    }
     function escapeHtml(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -714,113 +720,120 @@
         .replace(/'/g, '&#39;');
     }
     function escapeJsAttr(str) {
-      return escapeHtml(String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r/g, '\\r').replace(/\n/g, '\\n'));
-    }
-    function formatPlateLabel(plate) {
-      const cleaned = String(plate ?? '').trim();
-      return (!cleaned || cleaned === '-') ? 'Umum' : cleaned;
-    }
-    function formatRupiah(num) {
-      return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
+      return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     }
     function getSystemDateStr() {
-      const now = new Date();
-      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
     function getSystemTimeStr() {
-      const now = new Date();
-      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
     function getPresetRange(preset) {
+      const now = new Date();
       const today = getSystemDateStr();
       if (preset === 'TODAY') return { start: today, end: today };
       if (preset === '7DAYS') {
-        const d = new Date(); d.setDate(d.getDate() - 6);
-        return { start: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, end: today };
+        const d = new Date(now);
+        d.setDate(d.getDate() - 6);
+        const start = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        return { start, end: today };
       }
-      if (preset === 'MONTH') return { start: `${today.slice(0, 7)}-01`, end: today };
+      if (preset === 'MONTH') {
+        const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+        return { start, end: today };
+      }
       return { start: '', end: '' };
     }
     function isDateInRange(dateStr, range) {
       if (!range) return true;
-      if (range.start && dateStr < range.start) return false;
-      if (range.end && dateStr > range.end) return false;
+      const d = String(dateStr || '').slice(0, 10);
+      if (range.start && d < range.start) return false;
+      if (range.end && d > range.end) return false;
       return true;
     }
-    // BUG FIX #4: Safe filename without '/'
-    function buildAutoPdfBaseName(empName, startStr, endStr) {
-      const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-      const today = getSystemDateStr();
-      const s = startStr || '', e = endStr || '';
-      let monthName = months[new Date().getMonth()];
-      let periodPart = `Semua_sd_${today}`;
-      if (s && e) {
-        periodPart = `${s.slice(5, 7)}-${s.slice(8, 10)}-sd-${e.slice(5, 7)}-${e.slice(8, 10)}`;
-        monthName = months[Math.max(0, Math.min(11, Number(s.slice(5, 7)) - 1))] || monthName;
-      } else if (s) {
-        periodPart = `Mulai_${s}`;
-        monthName = months[Math.max(0, Math.min(11, Number(s.slice(5, 7)) - 1))] || monthName;
-      } else if (e) {
-        periodPart = `Sampai_${e}`;
-        monthName = months[Math.max(0, Math.min(11, Number(e.slice(5, 7)) - 1))] || monthName;
-      }
-      const cleanEmp = (empName || 'Karyawan').trim().replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, '_');
-      return `${monthName}_${cleanEmp}_${periodPart}`;
+    function formatPlateLabel(plate) {
+      const p = String(plate || '').trim();
+      return p || 'Umum';
     }
     function isCarpetItem(it) {
-      if (!it) return false;
-      return it.category === 'CARPET' || Boolean(it.carpetOrderId) || /karpet/i.test(String(it.name || ''));
+      return Boolean(it && (it.category === 'CARPET' || it.carpetOrderId));
     }
-    function isWashServiceCategory(cat) { return cat === 'CARWASH' || cat === 'CARPET'; }
-    function isCustomPriceItem(catItem, rawItem = null) { return Boolean((rawItem && rawItem.customPrice) || (catItem && catItem.allowCustomPrice)); }
+    function isWashServiceCategory(cat) {
+      return cat === 'CARWASH' || cat === 'CARPET';
+    }
+    function isCustomPriceItem(it) {
+      return Boolean(it && (it.allowCustomPrice || it.customPrice));
+    }
+    function buildAutoPdfBaseName(empName, start, end) {
+      const cleanName = String(empName || 'Karyawan').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const period = start && end ? `${start}_${end}` : (start || end || getSystemDateStr());
+      return `Slip_Gaji_${cleanName}_${period}`.replace(/\//g, '-');
+    }
 
     function showToast(msg, type = 'success') {
-      const box = document.getElementById('toastContainer');
-      if (!box) return;
-      const el = document.createElement('div');
-      const style = type === 'error' ? 'bg-rose-600 text-white' : type === 'warning' ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 text-white';
-      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-xs font-bold transition-opacity ${style}`;
-      el.textContent = msg;
-      box.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 2800);
+      const c = document.getElementById('toastContainer');
+      if (!c) return;
+      const div = document.createElement('div');
+      const cls = type === 'error'
+        ? 'bg-rose-600 text-white border-rose-500'
+        : type === 'warning'
+          ? 'bg-amber-500 text-white border-amber-400'
+          : 'bg-slate-900 text-white border-slate-700';
+      div.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-bold flex items-center gap-2 transition-all duration-200 ${cls}`;
+      div.textContent = String(msg || '');
+      c.appendChild(div);
+      setTimeout(() => { div.style.opacity = '0'; setTimeout(() => div.remove(), 220); }, 3200);
     }
     function openModal(id) {
-      const m = document.getElementById(id);
-      if (!m) return;
-      m.classList.remove('hidden');
-      m.classList.add('flex');
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      refreshStaticIcons();
     }
     function closeModal(id) {
-      const m = document.getElementById(id);
-      if (!m) return;
-      m.classList.add('hidden');
-      m.classList.remove('flex');
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
     }
 
     // =========================================================================
-    // 3. STATE AWAL (SAMA DENGAN KODE ASLI)
+    // 3. STATE DEFAULT, LOCALSTORAGE & GOOGLE SPREADSHEET SYNC
     // =========================================================================
+    let activeDetailEmpId = null;
+    let editingCarpetOrderId = null;
+    let editingCarpetWasherIds = [];
+    let newCarpetWasherIds = [];
+    let editingCatalogId = null;
+    let editingTrxId = null;
+    let editingFinanceLog = { type: 'MEAL', id: null };
+    let receiptModalCloseRedirect = null;
+    let receiptModalPrintLabel = 'struk thermal 58mm';
+    let sheetSyncStatus = 'local'; // local | syncing | success | error
+    let sheetPushTimer = null;
+
     function createDefaultState() {
-      const INIT_TODAY = getSystemDateStr();
-      const INIT_MONTH_START = `${INIT_TODAY.slice(0, 7)}-01`;
+      const today = getSystemDateStr();
       return {
+        currentUserId: null,
         activePage: 'dashboard',
         posSubView: 'CATALOG',
         posCategoryFilter: 'ALL',
-        carQueueSearchQuery: '',
         carpetStatusFilter: 'AKTIF',
         carpetSearchQuery: '',
-        currentUserId: null,
-        dashboardPageSize: 5,
-        dashboardCurrentPage: 1,
-        dashboardDateRange: { start: '', end: '' },
-        historyDateRange: { start: '', end: '' },
+        carQueueSearchQuery: '',
         historySearchQuery: '',
         historyPaymentFilter: 'ALL',
+        dashboardCurrentPage: 1,
+        dashboardPageSize: 10,
+        dashboardDateRange: { start: '', end: '' },
+        historyDateRange: { start: '', end: '' },
         payrollDateRange: { start: '', end: '' },
-        cart: { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] },
         settings: {
-          appBranding: { appName: 'Ombak POS', appSubtitle: 'Carwash & Coffee' },
+          appBranding: { appName: 'Ombak POS', appSubtitle: 'Carwash & F&B' },
           receipt: {
             storeName: 'Ombak POS & Carwash',
             address: 'Jl. Sudirman No. 88, Pekanbaru',
@@ -828,302 +841,264 @@
             footer: 'Terima kasih atas kunjungan Anda!',
             paperSize: '58mm',
           },
-          printer: {
-            connection: 'BROWSER',
-            paperSize: '58mm',
-            autoPrint: false,
-            copies: 1,
-          },
-          washerFeePercent: 30,
+          printer: { connection: 'BROWSER', paperSize: '58mm', autoPrint: false, copies: 1, connected: false },
           standardDailyMeal: 15000,
+          washerFeePercent: 30,
           googleSheetUrl: '',
           nonOwnerPermissions: {
-            canAccessHistory: false,
+            canAccessHistory: true,
             canEditTransaction: false,
             canDeleteTransaction: false,
             canReprintReceipt: true,
-            canAccessMealKasbon: false,
+            canAccessMealKasbon: true,
             canAccessPayroll: false,
             canAccessAdmin: false,
           },
         },
         users: [
-          { id: 'usr-owner', name: 'Owner', username: 'owner', password: '123', role: 'OWNER', position: 'Owner / Pemilik' },
-          { id: 'usr-kasir-1', name: 'Rina', username: 'rina.kasir', password: '123', role: 'KASIR', position: 'Kasir & Barista' },
-          { id: 'usr-kasir-2', name: 'Andi', username: 'andi.kasir', password: '123', role: 'KASIR', position: 'Kasir Shift Sore' },
+          { id: 'usr-owner', name: 'Owner', username: 'owner', password: '123', role: 'OWNER', position: 'Owner' },
+          { id: 'usr-kasir', name: 'Kasir Utama', username: 'kasir', password: '123', role: 'KASIR', position: 'Kasir' },
         ],
         employees: [
-          { id: 'emp-budi', name: 'Budi', roleType: 'CARWASHER', role: 'Carwasher', fixedSalary: 0, getsMealAllowance: true },
-          { id: 'emp-dedi', name: 'Dedi', roleType: 'CARWASHER', role: 'Carwasher', fixedSalary: 0, getsMealAllowance: true },
-          { id: 'emp-rudi', name: 'Rudi', roleType: 'CARWASHER', role: 'Carwasher', fixedSalary: 0, getsMealAllowance: true },
-          { id: 'emp-rina', name: 'Rina', roleType: 'KASIR', role: 'Kasir', fixedSalary: 1500000, getsMealAllowance: true },
+          { id: 'emp-1', name: 'Rizky', roleType: 'CARWASHER', role: 'Carwasher', fixedSalary: 0, getsMealAllowance: true },
+          { id: 'emp-2', name: 'Budi', roleType: 'CARWASHER', role: 'Carwasher', fixedSalary: 0, getsMealAllowance: true },
+          { id: 'emp-3', name: 'Sinta', roleType: 'KASIR', role: 'Kasir', fixedSalary: 1500000, getsMealAllowance: true },
         ],
         catalog: [
-          { id: 'cw-1', name: 'Cuci Reguler Mobil (SUV/MPV)', category: 'CARWASH', price: 50000, allowCustomPrice: false },
-          { id: 'cw-2', name: 'Cuci + Wax & Semir Ban', category: 'CARWASH', price: 80000, allowCustomPrice: false },
-          { id: 'cw-3', name: 'Salon & Detailing Interior', category: 'CARWASH', price: 180000, allowCustomPrice: true },
-          { id: 'cw-4', name: 'Cuci Kolong & Mesin', category: 'CARWASH', price: 70000, allowCustomPrice: false },
-          { id: 'cf-1', name: 'Es Kopi Susu Gula Aren', category: 'FnB', price: 22000, allowCustomPrice: false },
-          { id: 'cf-2', name: 'Iced Americano', category: 'FnB', price: 18000, allowCustomPrice: false },
-          { id: 'cf-3', name: 'Matcha Latte', category: 'FnB', price: 24000, allowCustomPrice: false },
-          { id: 'cf-4', name: 'Croissant Butter', category: 'FnB', price: 19000, allowCustomPrice: false },
+          { id: 'cat-1', name: 'Cuci Mobil Reguler', category: 'CARWASH', price: 40000, allowCustomPrice: false },
+          { id: 'cat-2', name: 'Cuci Salju + Vacuum', category: 'CARWASH', price: 55000, allowCustomPrice: false },
+          { id: 'cat-3', name: 'Cuci Motor Matic', category: 'CARWASH', price: 20000, allowCustomPrice: true },
+          { id: 'cat-4', name: 'Es Kopi Susu Gula Aren', category: 'FnB', price: 18000, allowCustomPrice: false },
+          { id: 'cat-5', name: 'Americano Dingin', category: 'FnB', price: 15000, allowCustomPrice: false },
         ],
         transactions: [
           {
-            id: `TRX-${INIT_TODAY.replace(/-/g, '')}-001`, date: INIT_TODAY, time: '09:15',
-            customer: 'Bapak Rizky', carBrand: 'Toyota Innova Reborn', plateNumber: 'BM 1492 TP',
-            paymentMethod: 'QRIS', cashReceived: 102000, cashChange: 0,
+            id: `TRX-${today.replace(/-/g, '')}-001`,
+            date: today,
+            time: '09:30',
+            customer: 'Bapak Andi',
+            carBrand: 'Toyota Innova Reborn',
+            plateNumber: 'BM 1234 AB',
+            paymentMethod: 'QRIS',
+            cashReceived: 73000,
+            cashChange: 0,
             items: [
-              { itemId: 'cw-2', name: 'Cuci + Wax & Semir Ban', category: 'CARWASH', price: 80000, qty: 1, washerIds: ['emp-budi', 'emp-dedi'] },
-              { itemId: 'cf-1', name: 'Es Kopi Susu Gula Aren', category: 'FnB', price: 22000, qty: 1, washerIds: [] },
-            ],
-          },
-          {
-            id: `TRX-${INIT_TODAY.replace(/-/g, '')}-002`, date: INIT_TODAY, time: '10:45',
-            customer: 'Ibu Maya', carBrand: 'Honda HR-V', plateNumber: 'BM 8821 JU',
-            paymentMethod: 'Cash', cashReceived: 250000, cashChange: 22000,
-            items: [
-              { itemId: 'cw-3', name: 'Salon & Detailing Interior', category: 'CARWASH', price: 180000, qty: 1, washerIds: ['emp-budi', 'emp-rudi'] },
-              { itemId: 'cf-3', name: 'Matcha Latte', category: 'FnB', price: 24000, qty: 2, washerIds: [] },
-            ],
-          },
-          {
-            id: `TRX-${INIT_TODAY.replace(/-/g, '')}-002`, date: INIT_TODAY, time: '10:45',
-            customer: 'Ibu Maya', carBrand: 'Honda HR-V', plateNumber: 'BM 8821 JU',
-            paymentMethod: 'Cash', cashReceived: 250000, cashChange: 22000,
-            items: [
-              { itemId: 'cw-3', name: 'Salon & Detailing Interior', category: 'CARWASH', price: 180000, qty: 1, washerIds: ['emp-budi', 'emp-rudi'] },
-              { itemId: 'cf-3', name: 'Matcha Latte', category: 'COFFEE', price: 24000, qty: 2, washerIds: [] },
-            ],
-          },
-          {
-            id: `TRX-${INIT_MONTH_START.replace(/-/g, '')}-003`, date: INIT_MONTH_START, time: '13:20',
-            customer: 'Pak Doni', carBrand: 'Mitsubishi Xpander', plateNumber: 'Umum',
-            paymentMethod: 'Transfer', cashReceived: 50000, cashChange: 0,
-            items: [
-              { itemId: 'cw-1', name: 'Cuci Reguler Mobil (SUV/MPV)', category: 'CARWASH', price: 50000, qty: 1, washerIds: ['emp-budi'] },
+              { itemId: 'cat-2', name: 'Cuci Salju + Vacuum', category: 'CARWASH', price: 55000, qty: 1, washerIds: ['emp-1', 'emp-2'] },
+              { itemId: 'cat-4', name: 'Es Kopi Susu Gula Aren', category: 'FnB', price: 18000, qty: 1, washerIds: [] },
             ],
           },
         ],
-        carQueue: [
-          {
-            id: `ANT-${INIT_TODAY.replace(/-/g, '')}-001`, dateIn: INIT_TODAY, timeIn: '11:30',
-            customer: 'Bapak Fajar', carBrand: 'Honda Brio', plateNumber: 'BM 2210 AA',
-            paymentMethod: 'Cash',
-            items: [
-              { itemId: 'cw-1', name: 'Cuci Reguler Mobil (SUV/MPV)', category: 'CARWASH', price: 50000, customPrice: false, qty: 1, washerIds: ['emp-budi'], carpetOrderId: null },
-              { itemId: 'cf-2', name: 'Iced Americano', category: 'FnB', price: 18000, customPrice: false, qty: 1, washerIds: [], carpetOrderId: null },
-            ],
-          },
-        ],
-        carpetOrders: [
-          {
-            id: `KRP-${INIT_TODAY.replace(/-/g, '')}-001`, dateIn: INIT_TODAY, timeIn: '08:40',
-            customer: 'Ibu Sari', phone: '0812-7788-9900',
-            carpetType: 'Karpet Permadani / Turki', carpetSize: '2x3m (1 Lembar)',
-            price: 65000, washerIds: ['emp-budi', 'emp-dedi'], status: 'SIAP_DIAMBIL', paidTrxId: null,
-          },
-          {
-            id: `KRP-${INIT_TODAY.replace(/-/g, '')}-002`, dateIn: INIT_TODAY, timeIn: '11:10',
-            customer: 'Pak Hendra', phone: '0813-6655-4433',
-            carpetType: 'Karpet Rumah / Bulu', carpetSize: '1.5x2m (2 Lembar)',
-            price: 80000, washerIds: ['emp-rudi'], status: 'DICUCI', paidTrxId: null,
-          },
-        ],
+        carQueue: [],
+        carpetOrders: [],
         expenses: [
-          { id: 'EXP-1', date: INIT_MONTH_START, title: 'Shampoo Salju & Semir Ban 20L', category: 'Perlengkapan Carwash', amount: 185000 },
-          { id: 'EXP-2', date: INIT_TODAY, title: 'Biji Kopi Arabika & Susu UHT', category: 'Bahan F&B', amount: 240000 },
+          { id: 'EXP-1', date: today, title: 'Shampoo Salju 5L', category: 'Operasional', amount: 85000 },
         ],
         mealLogs: [
-          { id: 'ML-1', date: INIT_MONTH_START, employeeId: 'emp-budi', amountTaken: 10000 },
-          { id: 'ML-2', date: INIT_TODAY, employeeId: 'emp-budi', amountTaken: 0 },
-          { id: 'ML-3', date: INIT_TODAY, employeeId: 'emp-dedi', amountTaken: 15000 },
+          { id: 'ML-1', date: today, employeeId: 'emp-1', amountTaken: 0 },
         ],
-        kasbonLogs: [
-          { id: 'KB-1', date: INIT_MONTH_START, employeeId: 'emp-budi', amount: 30000 },
-          { id: 'KB-2', date: INIT_TODAY, employeeId: 'emp-rudi', amount: 25000 },
-        ],
+        kasbonLogs: [],
+        cart: { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] },
       };
     }
 
-    let appState = createDefaultState();
-    try {
-      const savedState = localStorage.getItem('ombak_pos_state_v1');
-      if (savedState) {
-        const parsed = JSON.parse(savedState);
-        if (parsed && parsed.settings && Array.isArray(parsed.transactions)) {
-          appState = {
-            ...createDefaultState(),
-            ...parsed,
-            settings: {
-              ...createDefaultState().settings,
-              ...(parsed.settings || {}),
-              appBranding: { ...createDefaultState().settings.appBranding, ...(parsed.settings?.appBranding || {}) },
-              receipt: { ...createDefaultState().settings.receipt, ...(parsed.settings?.receipt || {}) },
-              printer: { ...createDefaultState().settings.printer, ...(parsed.settings?.printer || {}) },
-              nonOwnerPermissions: { ...createDefaultState().settings.nonOwnerPermissions, ...(parsed.settings?.nonOwnerPermissions || {}) },
-            }
-          };
-        }
+    function loadAppState() {
+      const def = createDefaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return def;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return def;
+        return {
+          ...def,
+          ...parsed,
+          settings: {
+            ...def.settings,
+            ...(parsed.settings || {}),
+            appBranding: { ...def.settings.appBranding, ...(parsed.settings?.appBranding || {}) },
+            receipt: { ...def.settings.receipt, ...(parsed.settings?.receipt || {}) },
+            printer: { ...def.settings.printer, ...(parsed.settings?.printer || {}) },
+            nonOwnerPermissions: { ...def.settings.nonOwnerPermissions, ...(parsed.settings?.nonOwnerPermissions || {}) },
+          },
+          cart: { ...def.cart, ...(parsed.cart || {}) },
+        };
+      } catch (e) {
+        return def;
       }
-    } catch (e) {}
-
-    function saveAppState() {
-      try { localStorage.setItem('ombak_pos_state_v1', JSON.stringify(appState)); } catch (e) {}
     }
 
-    let newCarpetWasherIds = [];
-    let editingCarpetOrderId = null;
-    let editingCarpetWasherIds = [];
-    let editingTrxId = null;
-    let editingCatalogId = null;
-    let editingFinanceLog = { type: null, id: null };
-    let activeDetailEmpId = null;
-    let receiptModalCloseRedirect = null;
-    let receiptModalPrintLabel = 'struk thermal 58mm';
-    let sheetSyncStatus = 'LOCAL'; // 'LOCAL' | 'SYNCING' | 'SUCCESS' | 'ERROR'
-    let sheetSyncTimer = null;
-    let isPushingSheet = false;
+    let appState = loadAppState();
+    sheetSyncStatus = (appState.settings?.googleSheetUrl || '').trim() ? 'local' : 'local';
+
+    function saveAppState(skipPush = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+      if (!skipPush && (appState.settings?.googleSheetUrl || '').trim()) {
+        schedulePushToGoogleSheet();
+      }
+    }
+
+    function updateHeaderSyncBadge(status) {
+      sheetSyncStatus = status || 'local';
+      const dot = document.getElementById('headerSyncDot');
+      const text = document.getElementById('headerSyncText');
+      if (!dot || !text) return;
+      const hasUrl = Boolean((appState.settings?.googleSheetUrl || '').trim());
+      if (!hasUrl && sheetSyncStatus === 'local') {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        text.textContent = 'Mode Lokal';
+      } else if (sheetSyncStatus === 'syncing') {
+        dot.className = 'w-2 h-2 rounded-full bg-sky-500 animate-pulse shrink-0';
+        text.textContent = 'Sync...';
+      } else if (sheetSyncStatus === 'success') {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        text.textContent = 'Sync Sukses';
+      } else if (sheetSyncStatus === 'error') {
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+        text.textContent = 'Gagal Sync';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        text.textContent = 'Mode Lokal';
+      }
+    }
+
+    function saveGoogleSheetUrl() {
+      const inp = document.getElementById('setSheetUrl');
+      const url = (inp ? inp.value : '').trim();
+      appState.settings.googleSheetUrl = url;
+      saveAppState(true);
+      if (url) {
+        testGoogleSheetConnection();
+      } else {
+        updateHeaderSyncBadge('local');
+        showToast('URL Google Spreadsheet dikosongkan (Mode Lokal).', 'warning');
+      }
+    }
 
     function schedulePushToGoogleSheet() {
-      const url = (appState.settings?.googleSheetUrl || '').trim();
-      if (!url) return;
-      clearTimeout(sheetSyncTimer);
-      sheetSyncTimer = setTimeout(() => {
-        pushStateToGoogleSheet(false);
-      }, 1200);
+      if (sheetPushTimer) clearTimeout(sheetPushTimer);
+      sheetPushTimer = setTimeout(() => { pushStateToGoogleSheet(false); }, 1200);
     }
 
-    async function pushStateToGoogleSheet(manual = false) {
+    async function pushStateToGoogleSheet(showMsg = false) {
       const url = (appState.settings?.googleSheetUrl || '').trim();
       if (!url) {
-        updateHeaderSyncBadge('LOCAL');
-        if (manual) showToast('Masukkan Web App URL Google Spreadsheet terlebih dahulu.', 'warning');
+        updateHeaderSyncBadge('local');
+        if (showMsg) showToast('Masukkan Web App URL Google Spreadsheet terlebih dahulu!', 'warning');
         return;
       }
-      if (isPushingSheet) return;
-      isPushingSheet = true;
-      updateHeaderSyncBadge('SYNCING');
+      updateHeaderSyncBadge('syncing');
       try {
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ state: appState }),
         });
-        if (res.ok || res.type === 'opaque') {
-          updateHeaderSyncBadge('SUCCESS');
-          if (manual) showToast('Data berhasil disinkronkan ke Google Spreadsheet!');
-        } else {
-          updateHeaderSyncBadge('ERROR');
-          if (manual) showToast(`Gagal sync (HTTP ${res.status}).`, 'error');
-        }
+        const json = await res.json().catch(() => ({ ok: true }));
+        if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan ke Sheet');
+        updateHeaderSyncBadge('success');
+        if (showMsg) showToast('Sinkronisasi ke Google Spreadsheet sukses!');
       } catch (err) {
-        updateHeaderSyncBadge('ERROR');
-        if (manual) showToast('Gagal mengirim data ke Google Spreadsheet.', 'error');
-      } finally {
-        isPushingSheet = false;
+        updateHeaderSyncBadge('error');
+        if (showMsg) showToast('Gagal sync ke Google Spreadsheet: ' + err.message, 'error');
       }
-    }
-
-    function saveAppState() {
-      try { localStorage.setItem('ombak_pos_state_v1', JSON.stringify(appState)); } catch (e) {}
-      schedulePushToGoogleSheet();
-    }
-
-    function updateHeaderSyncBadge(status) {
-      sheetSyncStatus = status || 'LOCAL';
-      const dot = document.getElementById('headerSyncDot');
-      const txt = document.getElementById('headerSyncText');
-      if (!dot || !txt) return;
-      const hasUrl = Boolean((appState.settings?.googleSheetUrl || '').trim());
-      if (status === 'SYNCING') {
-        dot.className = 'w-2 h-2 rounded-full bg-sky-500 animate-pulse shrink-0';
-        txt.textContent = 'Sync...';
-      } else if (status === 'SUCCESS') {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
-        txt.textContent = 'Sync Sukses';
-      } else if (status === 'ERROR') {
-        dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
-        txt.textContent = 'Gagal Sync';
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
-        txt.textContent = hasUrl ? 'Siap Sync' : 'Mode Lokal';
-      }
-    }
-
-    async function saveGoogleSheetUrl() {
-      const inp = document.getElementById('setSheetUrl');
-      const url = (inp ? inp.value : '').trim();
-      appState.settings.googleSheetUrl = url;
-      saveAppState();
-      if (!url) {
-        updateHeaderSyncBadge('LOCAL');
-        showToast('URL dikosongkan. Kembali ke Mode Lokal.', 'warning');
-        return;
-      }
-      showToast('URL Google Spreadsheet disimpan! Memulai sinkronisasi...');
-      await testGoogleSheetConnection();
     }
 
     async function testGoogleSheetConnection() {
       const inp = document.getElementById('setSheetUrl');
-      const url = (inp ? inp.value : (appState.settings?.googleSheetUrl || '')).trim();
+      if (inp && inp.value.trim()) appState.settings.googleSheetUrl = inp.value.trim();
+      const url = (appState.settings?.googleSheetUrl || '').trim();
       if (!url) {
-        updateHeaderSyncBadge('LOCAL');
-        showToast('Masukkan Web App URL Google Spreadsheet terlebih dahulu.', 'warning');
-        return;
+        updateHeaderSyncBadge('local');
+        return showToast('URL Google Spreadsheet belum diisi (Mode Lokal).', 'warning');
       }
-      appState.settings.googleSheetUrl = url;
-      saveAppState();
-      updateHeaderSyncBadge('SYNCING');
+      updateHeaderSyncBadge('syncing');
       try {
-        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
-        if (res.ok || res.type === 'opaque') {
-          updateHeaderSyncBadge('SUCCESS');
-          showToast('Sinkronisasi Google Spreadsheet sukses!');
-        } else {
-          updateHeaderSyncBadge('ERROR');
-          showToast(`Gagal sync (HTTP ${res.status}). Periksa URL Web App.`, 'error');
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=pull`);
+        const json = await res.json();
+        if (!json || json.ok === false) throw new Error(json?.error || 'Respons tidak valid');
+        if (json.data && typeof json.data === 'object') {
+          const d = json.data;
+          if (Array.isArray(d.users) && d.users.length > 0) appState.users = d.users.map(normalizeUser);
+          if (Array.isArray(d.employees)) appState.employees = d.employees;
+          if (Array.isArray(d.catalog)) appState.catalog = d.catalog;
+          if (Array.isArray(d.transactions)) appState.transactions = d.transactions;
+          if (Array.isArray(d.carQueue)) appState.carQueue = d.carQueue;
+          if (Array.isArray(d.carpetOrders)) appState.carpetOrders = d.carpetOrders;
+          if (Array.isArray(d.expenses)) appState.expenses = d.expenses;
+          if (Array.isArray(d.mealLogs)) appState.mealLogs = d.mealLogs;
+          if (Array.isArray(d.kasbonLogs)) appState.kasbonLogs = d.kasbonLogs;
+          if (d.settings && typeof d.settings === 'object' && Object.keys(d.settings).length > 0) {
+            appState.settings = { ...appState.settings, ...d.settings, googleSheetUrl: url };
+          }
+          saveAppState(true);
+          renderAll();
         }
+        updateHeaderSyncBadge('success');
+        showToast('Koneksi & tarik data dari Google Spreadsheet sukses!');
       } catch (err) {
-        updateHeaderSyncBadge('ERROR');
-        showToast('Gagal terhubung ke Google Spreadsheet. Pastikan URL benar & izin akses "Anyone".', 'error');
+        updateHeaderSyncBadge('error');
+        showToast('Gagal terhubung ke Google Spreadsheet: ' + err.message, 'error');
       }
+    }
+
+    // =========================================================================
+    // 4. HELPER CORE (AUTH, ROLE, ID, KALKULASI TRANSAKSI)
+    // =========================================================================
+    function getCurrentUser() {
+      if (!appState.currentUserId) return null;
+      return appState.users.find(u => u.id === appState.currentUserId) || null;
+    }
+    function isOwner() {
+      const cur = getCurrentUser();
+      return Boolean(cur && cur.role === 'OWNER');
+    }
+    function canPerform(permKey) {
+      if (isOwner()) return true;
+      return Boolean(appState.settings?.nonOwnerPermissions?.[permKey]);
+    }
+    function getCarwashers() {
+      return (appState.employees || []).filter(e => e.roleType === 'CARWASHER');
+    }
+    function generateSeqId(list, prefix, dateStr) {
+      const datePart = String(dateStr || getSystemDateStr()).replace(/-/g, '');
+      const fullPrefix = `${prefix}-${datePart}-`;
+      let maxSeq = 0;
+      (list || []).forEach(item => {
+        if (item && typeof item.id === 'string' && item.id.startsWith(fullPrefix)) {
+          const num = parseInt(item.id.slice(fullPrefix.length), 10);
+          if (!isNaN(num) && num > maxSeq) maxSeq = num;
+        }
+      });
+      return `${fullPrefix}${String(maxSeq + 1).padStart(3, '0')}`;
+    }
+    function calculateTrxMetrics(trx) {
+      let carwashTotal = 0, carpetTotal = 0, coffeeTotal = 0, feePool30 = 0;
+      const feePct = (Number(appState.settings?.washerFeePercent) || 30) / 100;
+      (trx.items || []).forEach(it => {
+        const sub = (Number(it.price) || 0) * (Number(it.qty) || 1);
+        if (isCarpetItem(it)) {
+          carpetTotal += sub;
+          feePool30 += Math.round(sub * feePct);
+        } else if (it.category === 'CARWASH') {
+          carwashTotal += sub;
+          feePool30 += Math.round(sub * feePct);
+        } else {
+          coffeeTotal += sub;
+        }
+      });
+      return {
+        carwashTotal,
+        carpetTotal,
+        coffeeTotal,
+        grandTotal: carwashTotal + carpetTotal + coffeeTotal,
+        feePool30,
+      };
     }
 
     // BUG FIX #6: fallback password konsisten '123'
-    function normalizeUser(u) { return { ...u, password: String(u.password || '123') }; }
-    function getCurrentUser() { const u = appState.users.find(x => x.id === appState.currentUserId); return u ? normalizeUser(u) : null; }
-    function isOwner() { return getCurrentUser()?.role === 'OWNER'; }
-    function getCarwashers() { return appState.employees.filter(e => e.roleType === 'CARWASHER'); }
-    function canPerform(key) { return isOwner() || Boolean(appState.settings.nonOwnerPermissions[key]); }
-
-    // BUG FIX #2: unique KRP/TRX sequence ID (maxSeq + 1)
-    function generateSeqId(list, prefix, dateStr) {
-      const fullPrefix = `${prefix}-${dateStr.replace(/-/g, '')}-`;
-      const maxSeq = (list || []).reduce((max, item) => {
-        const s = String(item?.id || '');
-        if (!s.startsWith(fullPrefix)) return max;
-        const n = parseInt(s.slice(fullPrefix.length), 10);
-        return Number.isFinite(n) && n > max ? n : max;
-      }, 0);
-      return `${fullPrefix}${String(maxSeq + 1).padStart(3, '0')}`;
-    }
-
-    // =========================================================================
-    // 4. PERHITUNGAN FEE 30%, UANG MAKAN & GAJI
-    // =========================================================================
-    function calculateTrxMetrics(trx) {
-      let carwashTotal = 0, carpetTotal = 0, coffeeTotal = 0, feePool30 = 0;
-      (trx.items || []).forEach(it => {
-        const sub = (Number(it.price) || 0) * (Number(it.qty) || 1);
-        if (it.category === 'CARPET' || it.carpetOrderId) { carpetTotal += sub; feePool30 += Math.round(sub * 0.30); }
-        else if (it.category === 'CARWASH') { carwashTotal += sub; feePool30 += Math.round(sub * 0.30); }
-        else { coffeeTotal += sub; }
-      });
-      return { carwashTotal, carpetTotal, coffeeTotal, feePool30, grandTotal: carwashTotal + carpetTotal + coffeeTotal };
-    }
-
+    function normalizeUser(u) { return { ...u, username: String(u.username ?? '').trim(), password: String(u.password ?? '123') }; }
     // BUG FIX #3: cek pegawai aktif & toggle uang makan + Math.max(stdMeal, taken)
     function calcMealExpense(range) {
       const stdMeal = Number(appState.settings.standardDailyMeal) || 15000;
@@ -1199,9 +1174,9 @@
     function handleLoginSubmit(e) {
       e.preventDefault();
       const rawUser = document.getElementById('loginUsernameInput').value.trim().toLowerCase();
-      const rawPass = document.getElementById('loginPasswordInput').value;
+      const rawPass = String(document.getElementById('loginPasswordInput').value);
       const matched = appState.users.map(normalizeUser).find(u => u.username.toLowerCase() === rawUser && u.password === rawPass);
-      if (!matched) return showToast('Username atau password salah! (Demo: owner / 123)', 'error');
+      if (!matched) return showToast('Username atau password salah!', 'error');
       appState.currentUserId = matched.id;
       appState.activePage = 'dashboard';
       renderAll();
@@ -1289,7 +1264,7 @@
         admin_employees: ['Data Pegawai', 'Kelola daftar pegawai pencuci dan kasir', 'users'],
         admin_catalog: ['Katalog & Harga', 'Kelola daftar layanan cucian mobil & menu F&B', 'tag'],
         admin_users: ['Manajemen User', 'Kelola akun login terpisah Owner dan Kasir', 'user-cog'],
-        settings: ['Pengaturan Sistem', 'Identitas aplikasi, hak akses kasir & reset data demo', 'settings'],
+        settings: ['Pengaturan Sistem', 'Identitas aplikasi, hak akses kasir & sinkronisasi data', 'settings'],
       };
       const [title, sub, pageIcon] = pageTitles[appState.activePage] || ['Dashboard', '', 'layout-grid'];
       document.getElementById('headerBrandLogoBox').innerHTML = icon(pageIcon, 'w-4 h-4');
@@ -2980,45 +2955,95 @@
 
       if (conn === 'BROWSER') {
         appState.settings.printer = { ...(appState.settings.printer || {}), connected: true };
+        setBadge(true, '● Terhubung');
         saveAppState();
-        setBadge(true, '● Siap (Browser)');
-        return showToast('Koneksi Print Browser siap digunakan!');
+        showToast('Mode Print Browser siap digunakan!');
+        return;
       }
 
       if (conn === 'BLUETOOTH') {
         if (!navigator.bluetooth) {
-          setBadge(false, '● Mode Simulasi');
-          return showToast('Browser ini belum mendukung Web Bluetooth (gunakan Chrome di HTTPS/localhost).', 'warning');
+          appState.settings.printer = { ...(appState.settings.printer || {}), connected: false };
+          setBadge(false, '○ Mode Simulasi');
+          saveAppState();
+          return showToast('Web Bluetooth tidak didukung di browser ini. Gunakan Chrome/Edge atau mode Browser.', 'warning');
         }
         try {
           await navigator.bluetooth.requestDevice({ acceptAllDevices: true });
           appState.settings.printer = { ...(appState.settings.printer || {}), connected: true };
+          setBadge(true, '● Terhubung');
           saveAppState();
-          setBadge(true, '● Bluetooth Terhubung');
           showToast('Printer Bluetooth berhasil terhubung!');
         } catch (err) {
-          setBadge(false, '● Dibatalkan');
-          showToast('Pemilihan printer Bluetooth dibatalkan atau gagal.', 'warning');
+          appState.settings.printer = { ...(appState.settings.printer || {}), connected: false };
+          setBadge(false, '○ Gagal / Batal');
+          saveAppState();
+          showToast('Koneksi Bluetooth dibatalkan atau gagal.', 'warning');
         }
         return;
       }
 
       if (conn === 'USB') {
         if (!navigator.usb) {
-          setBadge(false, '● Mode Simulasi');
-          return showToast('Browser ini belum mendukung WebUSB (gunakan Chrome di HTTPS/localhost).', 'warning');
+          appState.settings.printer = { ...(appState.settings.printer || {}), connected: false };
+          setBadge(false, '○ Mode Simulasi');
+          saveAppState();
+          return showToast('WebUSB tidak didukung di browser ini. Gunakan Chrome/Edge atau mode Browser.', 'warning');
         }
         try {
           await navigator.usb.requestDevice({ filters: [] });
           appState.settings.printer = { ...(appState.settings.printer || {}), connected: true };
+          setBadge(true, '● Terhubung');
           saveAppState();
-          setBadge(true, '● USB Terhubung');
           showToast('Printer USB berhasil terhubung!');
         } catch (err) {
-          setBadge(false, '● Dibatalkan');
-          showToast('Pemilihan printer USB dibatalkan atau gagal.', 'warning');
+          appState.settings.printer = { ...(appState.settings.printer || {}), connected: false };
+          setBadge(false, '○ Gagal / Batal');
+          saveAppState();
+          showToast('Koneksi USB dibatalkan atau gagal.', 'warning');
         }
       }
+    }
+
+    function saveAppBrandingSettings(e) {
+      e.preventDefault();
+      appState.settings.appBranding = {
+        appName: document.getElementById('setAppName').value.trim() || 'Ombak POS',
+        appSubtitle: document.getElementById('setAppSubtitle').value.trim() || 'Carwash & Coffee',
+      };
+      appState.settings.standardDailyMeal = Math.max(0, Number(document.getElementById('setStdMeal').value) || 0);
+      appState.settings.washerFeePercent = Math.min(100, Math.max(1, Number(document.getElementById('setFeePct').value) || 30));
+      renderAll();
+      showToast('Identitas aplikasi & pengaturan gaji disimpan!');
+    }
+
+    function saveReceiptSettings(e) {
+      e.preventDefault();
+      const paperSize = document.getElementById('setRcptPaper').value || '58mm';
+      appState.settings.receipt = {
+        storeName: document.getElementById('setRcptStore').value.trim() || 'Ombak POS & Carwash',
+        address: document.getElementById('setRcptAddr').value.trim(),
+        phone: document.getElementById('setRcptPhone').value.trim(),
+        footer: document.getElementById('setRcptFooter').value.trim(),
+        paperSize,
+      };
+      if (appState.settings.printer) appState.settings.printer.paperSize = paperSize;
+      renderAll();
+      showToast('Profil toko & pengaturan struk disimpan!');
+    }
+
+    function downloadBackupJson() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ombak-pos-backup-${getSystemDateStr()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('File backup JSON berhasil diunduh!');
     }
 
     function handleRestoreBackupJson(e) {
