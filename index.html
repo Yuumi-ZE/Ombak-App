@@ -1002,8 +1002,26 @@
         });
         const json = await res.json().catch(() => ({ ok: true }));
         if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan ke Sheet');
+        // Tarik kembali data gabungan terbaru dari Spreadsheet agar data kasir lain ikut masuk
+        const sep = url.includes('?') ? '&' : '?';
+        const pullRes = await fetch(`${url}${sep}action=pull`);
+        const pullJson = await pullRes.json().catch(() => null);
+        if (pullJson && pullJson.ok && pullJson.data && typeof pullJson.data === 'object') {
+          const d = pullJson.data;
+          if (Array.isArray(d.users) && d.users.length > 0) appState.users = d.users.map(normalizeUser);
+          if (Array.isArray(d.employees)) appState.employees = d.employees;
+          if (Array.isArray(d.catalog)) appState.catalog = d.catalog;
+          if (Array.isArray(d.transactions)) appState.transactions = d.transactions;
+          if (Array.isArray(d.carQueue)) appState.carQueue = d.carQueue;
+          if (Array.isArray(d.carpetOrders)) appState.carpetOrders = d.carpetOrders;
+          if (Array.isArray(d.expenses)) appState.expenses = d.expenses;
+          if (Array.isArray(d.mealLogs)) appState.mealLogs = d.mealLogs;
+          if (Array.isArray(d.kasbonLogs)) appState.kasbonLogs = d.kasbonLogs;
+          saveAppState(true);
+          renderAll();
+        }
         updateHeaderSyncBadge('success');
-        if (showMsg) showToast('Sinkronisasi ke Google Spreadsheet sukses!');
+        if (showMsg) showToast('Sinkronisasi (Merge) ke Google Spreadsheet sukses!');
       } catch (err) {
         updateHeaderSyncBadge('error');
         if (showMsg) showToast('Gagal sync ke Google Spreadsheet: ' + err.message, 'error');
