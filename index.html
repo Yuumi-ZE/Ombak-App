@@ -930,11 +930,18 @@
     let appState = loadAppState();
     sheetSyncStatus = (appState.settings?.googleSheetUrl || '').trim() ? 'local' : 'local';
 
-    function saveAppState(skipPush = false) {
+    function saveAppState(skipPush = true) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
       } catch (e) {}
       if (!skipPush && (appState.settings?.googleSheetUrl || '').trim()) {
+        schedulePushToGoogleSheet();
+      }
+    }
+
+    function syncAction() {
+      saveAppState(true);
+      if ((appState.settings?.googleSheetUrl || '').trim()) {
         schedulePushToGoogleSheet();
       }
     }
@@ -1369,7 +1376,7 @@
       return false;
     }
 
-    function renderAll(skipPush = false) {
+    function renderAll(skipPush = true) {
       saveAppState(skipPush);
       const loginView = document.getElementById('loginScreen');
       const mainShell = document.getElementById('appMainShell');
@@ -1684,6 +1691,7 @@
     function addExpenseItem(e) {
       e.preventDefault();
       appState.expenses.unshift({ id: 'EXP-' + Date.now(), date: document.getElementById('dashExpDate').value, title: document.getElementById('dashExpTitle').value.trim(), amount: Number(document.getElementById('dashExpAmount').value) || 0 });
+      syncAction();
       renderAll();
       openDashboardMetricModal('PENGELUARAN');
       showToast('Pengeluaran ditambahkan');
@@ -1923,6 +1931,7 @@
       }
       appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
       closeModal('cartModal');
+      syncAction();
       renderAll();
       if (isUpdate) {
         openQueueUpdatedModal(savedOrder);
@@ -1979,6 +1988,7 @@
       });
       appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
       closeModal('cartModal');
+      syncAction();
       renderAll();
       openReceiptModal(trxId, true);
       showToast(`Checkout selesai! Transaksi ${trxId} masuk Riwayat.`);
@@ -2281,11 +2291,12 @@
         washerIds: [...newCarpetWasherIds], status: document.getElementById('crpInStatus').value, paidTrxId: null
       });
       newCarpetWasherIds = [];
+      syncAction();
       renderAll();
       showToast(`Tiket karpet ${id} berhasil disimpan!`);
     }
-    function markCarpetReady(id) { const o = appState.carpetOrders.find(x => x.id === id); if (o) { o.status = 'SIAP_DIAMBIL'; renderAll(); showToast(`Karpet ${id} siap diambil!`); } }
-    function markCarpetWashing(id) { const o = appState.carpetOrders.find(x => x.id === id); if (o) { o.status = 'DICUCI'; renderAll(); } }
+    function markCarpetReady(id) { const o = appState.carpetOrders.find(x => x.id === id); if (o) { o.status = 'SIAP_DIAMBIL'; syncAction(); renderAll(); showToast(`Karpet ${id} siap diambil!`); } }
+    function markCarpetWashing(id) { const o = appState.carpetOrders.find(x => x.id === id); if (o) { o.status = 'DICUCI'; syncAction(); renderAll(); } }
     function deleteCarpetOrder(id) { markDeleted('carpetOrders', id); appState.carpetOrders = appState.carpetOrders.filter(x => x.id !== id); renderAll(); showToast('Tiket karpet dihapus', 'warning'); }
     function openEditCarpetOrderModal(id) {
       const ord = appState.carpetOrders.find(o => o.id === id); if (!ord) return;
@@ -2314,7 +2325,7 @@
       ord.price = Number(document.getElementById('editCrpPrice').value) || 0;
       ord.status = document.getElementById('editCrpStatus').value;
       ord.washerIds = [...editingCarpetWasherIds];
-      closeModal('editCarpetOrderModal'); renderAll(); showToast(`Tiket karpet ${ord.id} diperbarui!`);
+      closeModal('editCarpetOrderModal'); syncAction(); renderAll(); showToast(`Tiket karpet ${ord.id} diperbarui!`);
     }
     function checkoutCarpetOrder(id) {
       const ord = appState.carpetOrders.find(o => o.id === id); if (!ord) return;
@@ -2443,7 +2454,7 @@
       trx.carBrand = document.getElementById('editTrxCarBrand').value.trim();
       trx.plateNumber = formatPlateLabel(document.getElementById('editTrxPlate').value.trim().toUpperCase());
       trx.paymentMethod = document.getElementById('editTrxPayment').value;
-      closeModal('editTransactionModal'); renderAll(); showToast(`Transaksi ${trx.id} diperbarui!`);
+      closeModal('editTransactionModal'); syncAction(); renderAll(); showToast(`Transaksi ${trx.id} diperbarui!`);
     }
 
     // =========================================================================
@@ -2627,6 +2638,7 @@
         category: 'Operasional',
         amount: Number(document.getElementById('plExpAmount').value) || 0,
       });
+      syncAction();
       renderAll();
       showToast('Pengeluaran berhasil ditambahkan!');
     }
@@ -2694,6 +2706,7 @@
           added++;
         }
       });
+      if (added > 0) syncAction();
       renderAll();
       showToast(added > 0 ? `${added} uang makan massal ditambahkan untuk ${date}` : `Semua pegawai sudah tercatat pada ${date}`);
     }
@@ -2723,6 +2736,7 @@
       if (type === 'MEAL') item.amountTaken = amt;
       else item.amount = amt;
       closeModal('editFinanceLogModal');
+      syncAction();
       renderAll();
       showToast(type === 'MEAL' ? 'Uang makan diperbarui!' : 'Kasbon diperbarui!');
     }
@@ -2786,7 +2800,7 @@
       c.category = document.getElementById('editCatCategory').value;
       c.price = Number(document.getElementById('editCatPrice').value) || 0;
       c.allowCustomPrice = document.getElementById('editCatCustomPrice').checked;
-      closeModal('editCatalogModal'); renderAll(); showToast('Item katalog diperbarui!');
+      closeModal('editCatalogModal'); syncAction(); renderAll(); showToast('Item katalog diperbarui!');
     }
 
     function buildAdminUsersPage() {
@@ -3070,6 +3084,7 @@
       };
       appState.settings.standardDailyMeal = Math.max(0, Number(document.getElementById('setStdMeal').value) || 0);
       appState.settings.washerFeePercent = Math.min(100, Math.max(1, Number(document.getElementById('setFeePct').value) || 30));
+      syncAction();
       renderAll();
       showToast('Identitas aplikasi & pengaturan gaji disimpan!');
     }
@@ -3085,6 +3100,7 @@
         paperSize,
       };
       if (appState.settings.printer) appState.settings.printer.paperSize = paperSize;
+      syncAction();
       renderAll();
       showToast('Profil toko & pengaturan struk disimpan!');
     }
