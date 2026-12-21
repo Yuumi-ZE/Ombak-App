@@ -982,18 +982,53 @@
     let receiptModalCloseRedirect = null;
     let receiptModalPrintLabel = 'struk thermal 58mm';
     let sheetSyncStatus = 'LOCAL'; // 'LOCAL' | 'SYNCING' | 'SUCCESS' | 'ERROR'
+    let sheetSyncTimer = null;
+    let isPushingSheet = false;
 
-    function updateHeaderSyncBadge(status = sheetSyncStatus) {
-      sheetSyncStatus = status;
-      const dot = document.getElementById('headerSyncDot');
-      const txt = document.getElementById('headerSyncText');
-      if (!dot || !txt) return;
-      const hasUrl = Boolean((appState.settings?.googleSheetUrl || '').trim());
-      if (!hasUrl && status !== 'SYNCING') {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
-        txt.textContent = 'Mode Lokal';
+    function schedulePushToGoogleSheet() {
+      const url = (appState.settings?.googleSheetUrl || '').trim();
+      if (!url) return;
+      clearTimeout(sheetSyncTimer);
+      sheetSyncTimer = setTimeout(() => {
+        pushStateToGoogleSheet(false);
+      }, 1200);
+    }
+
+    async function pushStateToGoogleSheet(manual = false) {
+      const url = (appState.settings?.googleSheetUrl || '').trim();
+      if (!url) {
+        updateHeaderSyncBadge('LOCAL');
+        if (manual) showToast('Masukkan Web App URL Google Spreadsheet terlebih dahulu.', 'warning');
         return;
       }
+      if (isPushingSheet) return;
+      isPushingSheet = true;
+      updateHeaderSyncBadge('SYNCING');
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ state: appState }),
+        });
+        if (res.ok || res.type === 'opaque') {
+          updateHeaderSyncBadge('SUCCESS');
+          if (manual) showToast('Data berhasil disinkronkan ke Google Spreadsheet!');
+        } else {
+          updateHeaderSyncBadge('ERROR');
+          if (manual) showToast(`Gagal sync (HTTP ${res.status}).`, 'error');
+        }
+      } catch (err) {
+        updateHeaderSyncBadge('ERROR');
+        if (manual) showToast('Gagal mengirim data ke Google Spreadsheet.', 'error');
+      } finally {
+        isPushingSheet = false;
+      }
+    }
+
+    function saveAppState() {
+      try { localStorage.setItem('ombak_pos_state_v1', JSON.stringify(appState)); } catch (e) {}
+      schedulePushToGoogleSheet();
+    }
       if (status === 'SYNCING') {
         dot.className = 'w-2 h-2 rounded-full bg-sky-500 animate-pulse shrink-0';
         txt.textContent = 'Sync...';
@@ -2893,6 +2928,7 @@
               <input id="setSheetUrl" type="url" value="${escapeHtml(sheetUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
               <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="saveGoogleSheetUrl()" class="px-4 py-2 rounded-xl btn-emerald font-extrabold">Simpan URL</button>
+                <button type="button" onclick="pushStateToGoogleSheet(true)" class="px-4 py-2 rounded-xl brand-btn font-extrabold">Sync Sekarang</button>
                 <button type="button" onclick="testGoogleSheetConnection()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-700">Tes Koneksi</button>
               </div>
             </div>
