@@ -899,8 +899,20 @@
           { id: 'ML-1', date: today, employeeId: 'emp-1', amountTaken: 0 },
         ],
         kasbonLogs: [],
+        deletedIds: {},
         cart: { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] },
       };
+    }
+
+    function markDeleted(collection, id) {
+      if (!collection || id === undefined || id === null || id === '') return;
+      if (!appState.deletedIds || typeof appState.deletedIds !== 'object') appState.deletedIds = {};
+      if (!Array.isArray(appState.deletedIds[collection])) appState.deletedIds[collection] = [];
+      const key = String(id);
+      if (!appState.deletedIds[collection].includes(key)) {
+        appState.deletedIds[collection].push(key);
+      }
+      saveAppState(true);
     }
 
     function loadAppState() {
@@ -924,6 +936,7 @@
         return {
           ...def,
           ...parsed,
+          deletedIds: (parsed.deletedIds && typeof parsed.deletedIds === 'object') ? parsed.deletedIds : {},
           settings: mergedSettings,
           cart: { ...def.cart, ...(parsed.cart || {}) },
         };
@@ -995,13 +1008,19 @@
       }
       updateHeaderSyncBadge('syncing');
       try {
+        const pendingDeletes = (appState.deletedIds && typeof appState.deletedIds === 'object')
+          ? JSON.parse(JSON.stringify(appState.deletedIds))
+          : {};
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ state: appState }),
+          body: JSON.stringify({ state: appState, deletedIds: pendingDeletes }),
         });
         const json = await res.json().catch(() => ({ ok: true }));
         if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan ke Sheet');
+        // Bersihkan deletedIds yang sudah terkirim & diproses oleh Code.gs
+        appState.deletedIds = {};
+        saveAppState(true);
         // Tarik kembali data gabungan terbaru dari Spreadsheet agar data kasir lain ikut masuk
         const sep = url.includes('?') ? '&' : '?';
         const pullRes = await fetch(`${url}${sep}action=pull`);
@@ -1677,6 +1696,7 @@
       showToast('Pengeluaran ditambahkan');
     }
     function deleteExpenseItem(id) {
+      markDeleted('expenses', id);
       appState.expenses = appState.expenses.filter(e => e.id !== id);
       renderAll();
       openDashboardMetricModal('PENGELUARAN');
@@ -2152,6 +2172,7 @@
       showToast(`Antrean ${ord.id} dipanggil ke Keranjang!`);
     }
     function deleteCarQueueOrder(queueId) {
+      markDeleted('carQueue', queueId);
       appState.carQueue = (appState.carQueue || []).filter(o => o.id !== queueId);
       renderAll();
       showToast(`Antrean ${queueId} dihapus.`, 'warning');
@@ -2272,7 +2293,7 @@
     }
     function markCarpetReady(id) { const o = appState.carpetOrders.find(x => x.id === id); if (o) { o.status = 'SIAP_DIAMBIL'; renderAll(); showToast(`Karpet ${id} siap diambil!`); } }
     function markCarpetWashing(id) { const o = appState.carpetOrders.find(x => x.id === id); if (o) { o.status = 'DICUCI'; renderAll(); } }
-    function deleteCarpetOrder(id) { appState.carpetOrders = appState.carpetOrders.filter(x => x.id !== id); renderAll(); showToast('Tiket karpet dihapus', 'warning'); }
+    function deleteCarpetOrder(id) { markDeleted('carpetOrders', id); appState.carpetOrders = appState.carpetOrders.filter(x => x.id !== id); renderAll(); showToast('Tiket karpet dihapus', 'warning'); }
     function openEditCarpetOrderModal(id) {
       const ord = appState.carpetOrders.find(o => o.id === id); if (!ord) return;
       editingCarpetOrderId = id; editingCarpetWasherIds = [...ord.washerIds];
@@ -2366,7 +2387,7 @@
           <td class="py-2.5 px-3.5 text-right"><div class="inline-flex gap-1">
             <button type="button" onclick="openReceiptModal('${escapeJsAttr(trx.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-600" title="Print">${icon('printer','w-3.5 h-3.5')}</button>
             ${canPerform('canEditTransaction') ? `<button type="button" onclick="openEditTransactionModal('${escapeJsAttr(trx.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-500 hover:text-white text-slate-600" title="Edit">${icon('pencil','w-3.5 h-3.5')}</button>` : ''}
-            ${canPerform('canDeleteTransaction') ? `<button type="button" onclick="appState.transactions=appState.transactions.filter(x=>x.id!=='${escapeJsAttr(trx.id)}'); renderAll(); showToast('Transaksi dihapus','warning');" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-600" title="Hapus">${icon('trash-2','w-3.5 h-3.5')}</button>` : ''}
+            ${canPerform('canDeleteTransaction') ? `<button type="button" onclick="markDeleted('transactions','${escapeJsAttr(trx.id)}'); appState.transactions=appState.transactions.filter(x=>x.id!=='${escapeJsAttr(trx.id)}'); renderAll(); showToast('Transaksi dihapus','warning');" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-600" title="Hapus">${icon('trash-2','w-3.5 h-3.5')}</button>` : ''}
           </div></td>
         </tr>`;
       }).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">Tidak ada transaksi.</td></tr>`;
@@ -2586,11 +2607,20 @@
                       <td class="py-2.5 px-3">${escapeHtml(ex.date)}</td>
                       <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(ex.title)}</td>
                       <td class="py-2.5 px-3 text-right font-extrabold text-rose-600">${formatRupiah(ex.amount)}</td>
-                      <td class="py-2.5 px-3 text-right"><button type="button" onclick="appState.expenses=appState.expenses.filter(x=>x.id!=='${escapeJsAttr(ex.id)}'); renderAll(); showToast('Pengeluaran dihapus','warning');" class="text-rose-600 font-bold hover:underline">Hapus</button></td>
+                      <td class="py-2.5 px-3 text-right"><button type="button" onclick="markDeleted('expenses','${escapeJsAttr(ex.id)}'); appState.expenses=appState.expenses.filter(x=>x.id!=='${escapeJsAttr(ex.id)}'); renderAll(); showToast('Pengeluaran dihapus','warning');" class="text-rose-600 font-bold hover:underline">Hapus</button></td>
                     </tr>`).join('')}
-                </tbody>
-              </table>
-            </div>
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.mealLogs.map(m => { const name = appState.employees.find(e=>e.id===m.employeeId)?.name || 'Pegawai'; const add = Math.max(0, stdMeal - (Number(m.amountTaken)||0)); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div><b>${escapeHtml(name)}</b> • ${escapeHtml(m.date)}<div class="text-slate-500">Diambil: ${formatRupiah(m.amountTaken)} • Masuk gaji: <b class="text-emerald-600">+${formatRupiah(add)}</b></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('MEAL','${escapeJsAttr(m.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); renderAll();" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
+          </div>
+          <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
+            <h3 class="text-sm font-extrabold text-slate-900">Catatan Kasbon Pegawai</h3>
+            <form onsubmit="appState.kasbonLogs.unshift({id:'KB-'+Date.now(),employeeId:document.getElementById('kbEmp').value,date:document.getElementById('kbDate').value,amount:Number(document.getElementById('kbAmt').value)||0}); renderAll(); showToast('Kasbon dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="kbEmp" class="px-2.5 py-2 rounded-xl font-bold">${empOpts}</select>
+              <input id="kbDate" type="date" value="${getSystemDateStr()}" required class="px-2.5 py-2 rounded-xl font-bold" />
+              <input id="kbAmt" type="number" min="1000" step="1000" placeholder="Nominal" required class="px-2.5 py-2 rounded-xl font-bold" />
+              <button type="submit" class="sm:col-span-3 py-2 rounded-xl btn-rose font-extrabold">+ Catat Kasbon</button>
+            </form>
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.kasbonLogs.map(k => { const name = appState.employees.find(e=>e.id===k.employeeId)?.name || 'Pegawai'; return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div><b>${escapeHtml(name)}</b> • ${escapeHtml(k.date)}<div class="text-rose-600 font-extrabold">-${formatRupiah(k.amount)}</div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('KASBON','${escapeJsAttr(k.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('kasbonLogs','${escapeJsAttr(k.id)}'); appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); renderAll();" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
+          </div>
           </div>
         </div>`;
     }
@@ -2726,7 +2756,7 @@
                   </select>
                   ${e.roleType === 'KASIR' ? `<input type="number" min="0" step="50000" value="${Number(e.fixedSalary) || 0}" onchange="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.fixedSalary=Number(this.value)||0; renderAll();" class="w-28 px-2.5 py-1.5 rounded-xl border border-slate-200 text-right font-extrabold" title="Gaji Fix Bulanan" />` : ''}
                   <button type="button" onclick="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.getsMealAllowance=!x.getsMealAllowance; renderAll();" class="px-3 py-1.5 rounded-xl font-extrabold ${e.getsMealAllowance ? 'bg-emerald-500 hover:bg-emerald-600 text-white border border-emerald-600' : 'bg-rose-500 hover:bg-rose-600 text-white border border-rose-600'}">Uang Makan</button>
-                  <button type="button" onclick="appState.employees=appState.employees.filter(i=>i.id!=='${escapeJsAttr(e.id)}'); renderAll();" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>
+                  <button type="button" onclick="markDeleted('employees','${escapeJsAttr(e.id)}'); appState.employees=appState.employees.filter(i=>i.id!=='${escapeJsAttr(e.id)}'); renderAll();" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>
                 </div>
               </div>`).join('') || '<div class="p-6 text-center text-slate-400">Belum ada pegawai.</div>'}
           </div>
@@ -2743,7 +2773,7 @@
             <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah Item</button>
           </form>
           <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">
-            ${appState.catalog.map(c => `<div class="p-3.5 flex flex-wrap justify-between items-center gap-2"><div><b class="text-sm text-slate-900">${escapeHtml(c.name)}</b><div class="text-slate-500">${c.category}${c.allowCustomPrice ? ' • Harga Custom' : ''}</div></div><div class="flex items-center gap-2"><b class="text-indigo-600">${formatRupiah(c.price)}</b><button type="button" onclick="openEditCatalogModal('${escapeJsAttr(c.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="appState.catalog=appState.catalog.filter(i=>i.id!=='${escapeJsAttr(c.id)}'); renderAll();" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`).join('')}
+            ${appState.catalog.map(c => `<div class="p-3.5 flex flex-wrap justify-between items-center gap-2"><div><b class="text-sm text-slate-900">${escapeHtml(c.name)}</b><div class="text-slate-500">${c.category}${c.allowCustomPrice ? ' • Harga Custom' : ''}</div></div><div class="flex items-center gap-2"><b class="text-indigo-600">${formatRupiah(c.price)}</b><button type="button" onclick="openEditCatalogModal('${escapeJsAttr(c.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('catalog','${escapeJsAttr(c.id)}'); appState.catalog=appState.catalog.filter(i=>i.id!=='${escapeJsAttr(c.id)}'); renderAll();" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`).join('')}
           </div>
         </div>`;
     }
@@ -2794,7 +2824,7 @@
                   <div class="flex items-center gap-2">
                     <span class="text-slate-500 font-bold">Password:</span>
                     <input type="text" value="${escapeHtml(u.password)}" onchange="const t=appState.users.find(x=>x.id==='${escapeJsAttr(u.id)}'); if(t){t.password=this.value.trim()||'1234'; showToast('Password diperbarui');}" class="w-24 px-2.5 py-1.5 rounded-xl border border-slate-200 font-bold" />
-                    ${!isSelf ? `<button type="button" onclick="appState.users=appState.users.filter(x=>x.id!=='${escapeJsAttr(u.id)}'); renderAll(); showToast('User dihapus','warning');" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>` : ''}
+                    ${!isSelf ? `<button type="button" onclick="markDeleted('users','${escapeJsAttr(u.id)}'); appState.users=appState.users.filter(x=>x.id!=='${escapeJsAttr(u.id)}'); renderAll(); showToast('User dihapus','warning');" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>` : ''}
                   </div>
                 </div>`;
             }).join('')}
