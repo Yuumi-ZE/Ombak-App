@@ -1098,7 +1098,14 @@
     }
 
     // BUG FIX #6: fallback password konsisten '123'
-    function normalizeUser(u) { return { ...u, username: String(u.username ?? '').trim(), password: String(u.password ?? '123') }; }
+    function normalizeUser(u) {
+      return {
+        ...u,
+        username: String(u.username ?? '').trim(),
+        password: String(u.password ?? '123').trim(),
+        role: String(u.role ?? 'KASIR').trim().toUpperCase(),
+      };
+    }
     // BUG FIX #3: cek pegawai aktif & toggle uang makan + Math.max(stdMeal, taken)
     function calcMealExpense(range) {
       const stdMeal = Number(appState.settings.standardDailyMeal) || 15000;
@@ -1174,7 +1181,7 @@
     function handleLoginSubmit(e) {
       e.preventDefault();
       const rawUser = document.getElementById('loginUsernameInput').value.trim().toLowerCase();
-      const rawPass = String(document.getElementById('loginPasswordInput').value);
+      const rawPass = String(document.getElementById('loginPasswordInput').value).trim();
       const matched = appState.users.map(normalizeUser).find(u => u.username.toLowerCase() === rawUser && u.password === rawPass);
       if (!matched) return showToast('Username atau password salah!', 'error');
       appState.currentUserId = matched.id;
@@ -2775,13 +2782,16 @@
       e.preventDefault();
       const name = document.getElementById('admUsrName').value.trim();
       const username = document.getElementById('admUsrUsername').value.trim().toLowerCase();
-      const password = document.getElementById('admUsrPassword').value.trim() || '1234';
+      const password = String(document.getElementById('admUsrPassword').value || '').trim() || '1234';
       const role = document.getElementById('admUsrRole').value;
-      if (appState.users.some(u => u.username.toLowerCase() === username)) {
+      if (appState.users.some(u => String(u.username || '').trim().toLowerCase() === username)) {
         return showToast('Username sudah digunakan!', 'error');
       }
       appState.users.push({ id: 'usr-' + Date.now(), name, username, password, role, position: role === 'OWNER' ? 'Owner' : 'Kasir' });
       renderAll();
+      if ((appState.settings?.googleSheetUrl || '').trim()) {
+        pushStateToGoogleSheet(false);
+      }
       showToast(`Akun @${username} berhasil ditambahkan!`);
     }
 
