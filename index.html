@@ -706,6 +706,8 @@
     // 2. UTILITAS FORMAT, TANGGAL, KEAMANAN & MODAL
     // =========================================================================
     const STORAGE_KEY = 'ombak_pos_state_v1';
+    // TEMPELKAN WEB APP URL GOOGLE APPS SCRIPT KAMU DI SINI AGAR SEMUA DEVICE BARU OTOMATIS TERHUBUNG
+    const DEFAULT_GOOGLE_SHEET_URL = '';
 
     function formatRupiah(n) {
       const num = Math.round(Number(n) || 0);
@@ -844,7 +846,7 @@
           printer: { connection: 'BROWSER', paperSize: '58mm', autoPrint: false, copies: 1, connected: false },
           standardDailyMeal: 15000,
           washerFeePercent: 30,
-          googleSheetUrl: '',
+          googleSheetUrl: DEFAULT_GOOGLE_SHEET_URL,
           nonOwnerPermissions: {
             canAccessHistory: true,
             canEditTransaction: false,
@@ -908,17 +910,21 @@
         if (!raw) return def;
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== 'object') return def;
+        const mergedSettings = {
+          ...def.settings,
+          ...(parsed.settings || {}),
+          appBranding: { ...def.settings.appBranding, ...(parsed.settings?.appBranding || {}) },
+          receipt: { ...def.settings.receipt, ...(parsed.settings?.receipt || {}) },
+          printer: { ...def.settings.printer, ...(parsed.settings?.printer || {}) },
+          nonOwnerPermissions: { ...def.settings.nonOwnerPermissions, ...(parsed.settings?.nonOwnerPermissions || {}) },
+        };
+        if (!String(mergedSettings.googleSheetUrl || '').trim() && DEFAULT_GOOGLE_SHEET_URL) {
+          mergedSettings.googleSheetUrl = DEFAULT_GOOGLE_SHEET_URL;
+        }
         return {
           ...def,
           ...parsed,
-          settings: {
-            ...def.settings,
-            ...(parsed.settings || {}),
-            appBranding: { ...def.settings.appBranding, ...(parsed.settings?.appBranding || {}) },
-            receipt: { ...def.settings.receipt, ...(parsed.settings?.receipt || {}) },
-            printer: { ...def.settings.printer, ...(parsed.settings?.printer || {}) },
-            nonOwnerPermissions: { ...def.settings.nonOwnerPermissions, ...(parsed.settings?.nonOwnerPermissions || {}) },
-          },
+          settings: mergedSettings,
           cart: { ...def.cart, ...(parsed.cart || {}) },
         };
       } catch (e) {
@@ -3079,6 +3085,9 @@
 
     // Boot
     renderAll();
+    if ((appState.settings?.googleSheetUrl || '').trim()) {
+      testGoogleSheetConnection();
+    }
   </script>
 </body>
 </html>
