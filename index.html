@@ -927,6 +927,45 @@
       }
     }
 
+    function loadAppState() {
+      const def = createDefaultState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return def;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return def;
+        const mergedSettings = {
+          ...def.settings,
+          ...(parsed.settings || {}),
+          appBranding: { ...def.settings.appBranding, ...(parsed.settings?.appBranding || {}) },
+          receipt: { ...def.settings.receipt, ...(parsed.settings?.receipt || {}) },
+          printer: { ...def.settings.printer, ...(parsed.settings?.printer || {}) },
+          nonOwnerPermissions: { ...def.settings.nonOwnerPermissions, ...(parsed.settings?.nonOwnerPermissions || {}) },
+        };
+        if (!String(mergedSettings.googleSheetUrl || '').trim() && DEFAULT_GOOGLE_SHEET_URL) {
+          mergedSettings.googleSheetUrl = DEFAULT_GOOGLE_SHEET_URL;
+        }
+        return {
+          ...def,
+          ...parsed,
+          settings: mergedSettings,
+          users: Array.isArray(parsed.users) && parsed.users.length > 0 ? parsed.users.map(normalizeUser) : def.users,
+          employees: Array.isArray(parsed.employees) ? parsed.employees : def.employees,
+          catalog: Array.isArray(parsed.catalog) ? parsed.catalog : def.catalog,
+          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : def.transactions,
+          carQueue: Array.isArray(parsed.carQueue) ? parsed.carQueue : [],
+          carpetOrders: Array.isArray(parsed.carpetOrders) ? parsed.carpetOrders : [],
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : def.expenses,
+          mealLogs: Array.isArray(parsed.mealLogs) ? parsed.mealLogs : def.mealLogs,
+          kasbonLogs: Array.isArray(parsed.kasbonLogs) ? parsed.kasbonLogs : [],
+          deletedIds: (parsed.deletedIds && typeof parsed.deletedIds === 'object') ? parsed.deletedIds : {},
+          cart: { ...def.cart, ...(parsed.cart || {}), items: Array.isArray(parsed.cart?.items) ? parsed.cart.items : [] },
+        };
+      } catch (e) {
+        return def;
+      }
+    }
+
     let appState = loadAppState();
     sheetSyncStatus = (appState.settings?.googleSheetUrl || '').trim() ? 'local' : 'local';
 
