@@ -816,6 +816,8 @@
     let receiptModalPrintLabel = 'struk thermal 58mm';
     let sheetSyncStatus = 'local'; // local | syncing | success | error
     let sheetPushTimer = null;
+    let isSyncingSheet = false;
+    let pendingPushAfterSync = false;
 
     function createDefaultState() {
       const today = getSystemDateStr();
@@ -986,6 +988,11 @@
         if (showMsg) showToast('Masukkan Web App URL Google Spreadsheet terlebih dahulu!', 'warning');
         return;
       }
+      if (isSyncingSheet) {
+        pendingPushAfterSync = true;
+        return;
+      }
+      isSyncingSheet = true;
       updateHeaderSyncBadge('syncing');
       try {
         const pendingDeletes = (appState.deletedIds && typeof appState.deletedIds === 'object')
@@ -1017,13 +1024,19 @@
           if (Array.isArray(d.mealLogs)) appState.mealLogs = d.mealLogs;
           if (Array.isArray(d.kasbonLogs)) appState.kasbonLogs = d.kasbonLogs;
           saveAppState(true);
-          renderAll();
+          renderAll(true);
         }
         updateHeaderSyncBadge('success');
         if (showMsg) showToast('Sinkronisasi (Merge) ke Google Spreadsheet sukses!');
       } catch (err) {
         updateHeaderSyncBadge('error');
         if (showMsg) showToast('Gagal sync ke Google Spreadsheet: ' + err.message, 'error');
+      } finally {
+        isSyncingSheet = false;
+        if (pendingPushAfterSync) {
+          pendingPushAfterSync = false;
+          schedulePushToGoogleSheet();
+        }
       }
     }
 
@@ -1056,7 +1069,7 @@
             appState.settings = { ...appState.settings, ...d.settings, googleSheetUrl: url };
           }
           saveAppState(true);
-          renderAll();
+          renderAll(true);
         }
         updateHeaderSyncBadge('success');
         showToast('Koneksi & tarik data dari Google Spreadsheet sukses!');
@@ -1356,8 +1369,8 @@
       return false;
     }
 
-    function renderAll() {
-      saveAppState();
+    function renderAll(skipPush = false) {
+      saveAppState(skipPush);
       const loginView = document.getElementById('loginScreen');
       const mainShell = document.getElementById('appMainShell');
       if (!getCurrentUser()) {
