@@ -915,54 +915,10 @@
         appState.deletedIds[collection].push(key);
       }
       saveAppState(true);
-
-      // Kirim perintah hapus langsung ke Google Spreadsheet tanpa menunggu debounce
-      const url = (appState.settings?.googleSheetUrl || '').trim();
-      if (url) {
-        fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'delete', collection: String(collection), id: key }),
-        }).catch(() => {});
-      }
-    }
-
-    function loadAppState() {
-      const def = createDefaultState();
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return def;
-        const parsed = JSON.parse(raw);
-        if (!parsed || typeof parsed !== 'object') return def;
-        const mergedSettings = {
-          ...def.settings,
-          ...(parsed.settings || {}),
-          appBranding: { ...def.settings.appBranding, ...(parsed.settings?.appBranding || {}) },
-          receipt: { ...def.settings.receipt, ...(parsed.settings?.receipt || {}) },
-          printer: { ...def.settings.printer, ...(parsed.settings?.printer || {}) },
-          nonOwnerPermissions: { ...def.settings.nonOwnerPermissions, ...(parsed.settings?.nonOwnerPermissions || {}) },
-        };
-        if (!String(mergedSettings.googleSheetUrl || '').trim() && DEFAULT_GOOGLE_SHEET_URL) {
-          mergedSettings.googleSheetUrl = DEFAULT_GOOGLE_SHEET_URL;
-        }
-        return {
-          ...def,
-          ...parsed,
-          settings: mergedSettings,
-          users: Array.isArray(parsed.users) && parsed.users.length > 0 ? parsed.users.map(normalizeUser) : def.users,
-          employees: Array.isArray(parsed.employees) ? parsed.employees : def.employees,
-          catalog: Array.isArray(parsed.catalog) ? parsed.catalog : def.catalog,
-          transactions: Array.isArray(parsed.transactions) ? parsed.transactions : def.transactions,
-          carQueue: Array.isArray(parsed.carQueue) ? parsed.carQueue : [],
-          carpetOrders: Array.isArray(parsed.carpetOrders) ? parsed.carpetOrders : [],
-          expenses: Array.isArray(parsed.expenses) ? parsed.expenses : def.expenses,
-          mealLogs: Array.isArray(parsed.mealLogs) ? parsed.mealLogs : def.mealLogs,
-          kasbonLogs: Array.isArray(parsed.kasbonLogs) ? parsed.kasbonLogs : [],
-          deletedIds: (parsed.deletedIds && typeof parsed.deletedIds === 'object') ? parsed.deletedIds : {},
-          cart: { ...def.cart, ...(parsed.cart || {}), items: Array.isArray(parsed.cart?.items) ? parsed.cart.items : [] },
-        };
-      } catch (e) {
-        return def;
+      // Kumpulkan banyak penghapusan dulu, lalu otomatis sync 1x setelah berhenti klik hapus 1.5 detik
+      if ((appState.settings?.googleSheetUrl || '').trim()) {
+        if (sheetPushTimer) clearTimeout(sheetPushTimer);
+        sheetPushTimer = setTimeout(() => { pushStateToGoogleSheet(false); }, 1500);
       }
     }
 
@@ -3180,61 +3136,6 @@
     if ((appState.settings?.googleSheetUrl || '').trim()) {
       testGoogleSheetConnection();
     }
-
-    // Live auto-pull di latar belakang agar semua user langsung menerima update dari database
-    let lastSilentPullSignature = '';
-    async function silentPullFromGoogleSheet() {
-      const url = (appState.settings?.googleSheetUrl || '').trim();
-      if (!url || isSyncingSheet || document.hidden) return;
-      // Jangan ganggu user yang sedang mengetik di dalam form/input atau membuka modal edit
-      const activeTag = document.activeElement?.tagName;
-      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
-      if (['cartModal','editCarpetOrderModal','editCatalogModal','editTransactionModal','editFinanceLogModal','accountProfileModal'].some(id => !document.getElementById(id)?.classList.contains('hidden'))) return;
-
-      isSyncingSheet = true;
-      try {
-        const sep = url.includes('?') ? '&' : '?';
-        const res = await fetch(`${url}${sep}action=pull`);
-        const json = await res.json().catch(() => null);
-        if (!json || !json.ok || !json.data || typeof json.data !== 'object') return;
-        const d = json.data;
-        const signature = JSON.stringify({
-          users: d.users || [],
-          employees: d.employees || [],
-          catalog: d.catalog || [],
-          transactions: d.transactions || [],
-          carQueue: d.carQueue || [],
-          carpetOrders: d.carpetOrders || [],
-          expenses: d.expenses || [],
-          mealLogs: d.mealLogs || [],
-          kasbonLogs: d.kasbonLogs || [],
-        });
-        if (signature !== lastSilentPullSignature) {
-          lastSilentPullSignature = signature;
-          if (Array.isArray(d.users) && d.users.length > 0) appState.users = d.users.map(normalizeUser);
-          if (Array.isArray(d.employees)) appState.employees = d.employees;
-          if (Array.isArray(d.catalog)) appState.catalog = d.catalog;
-          if (Array.isArray(d.transactions)) appState.transactions = d.transactions;
-          if (Array.isArray(d.carQueue)) appState.carQueue = d.carQueue;
-          if (Array.isArray(d.carpetOrders)) appState.carpetOrders = d.carpetOrders;
-          if (Array.isArray(d.expenses)) appState.expenses = d.expenses;
-          if (Array.isArray(d.mealLogs)) appState.mealLogs = d.mealLogs;
-          if (Array.isArray(d.kasbonLogs)) appState.kasbonLogs = d.kasbonLogs;
-          saveAppState(true);
-          renderAll(true);
-          updateHeaderSyncBadge('success');
-        }
-      } catch (e) {
-        // Biarkan diam jika koneksi sementara terputus
-      } finally {
-        isSyncingSheet = false;
-      }
-    }
-
-    setInterval(silentPullFromGoogleSheet, 15000);
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) silentPullFromGoogleSheet();
-    });
   </script>
 </body>
 </html>
