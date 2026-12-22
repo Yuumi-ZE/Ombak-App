@@ -985,6 +985,7 @@
       saveAppState(true);
       const url = (appState.settings?.googleSheetUrl || '').trim();
       if (!url || !collection || !item) return;
+      isSyncingSheet = true;
       updateHeaderSyncBadge('syncing');
       try {
         const res = await fetch(url, {
@@ -1003,6 +1004,8 @@
       } catch (err) {
         updateHeaderSyncBadge('error');
         showToast('Gagal fast sync: ' + err.message, 'error');
+      } finally {
+        isSyncingSheet = false;
       }
     }
 
@@ -1129,7 +1132,8 @@
           if (Array.isArray(d.mealLogs)) appState.mealLogs = d.mealLogs;
           if (Array.isArray(d.kasbonLogs)) appState.kasbonLogs = d.kasbonLogs;
           if (d.settings && typeof d.settings === 'object' && Object.keys(d.settings).length > 0) {
-            appState.settings = { ...appState.settings, ...d.settings, googleSheetUrl: url };
+            const activeUrl = (d.settings.googleSheetUrl || '').trim() || url;
+            appState.settings = { ...appState.settings, ...d.settings, googleSheetUrl: activeUrl };
           }
           saveAppState(true);
           renderAll(true);
@@ -1987,8 +1991,8 @@
       }
       appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
       closeModal('cartModal');
-      syncAction();
-      renderAll();
+      renderAll(true);
+      fastUpsertItem('carQueue', savedOrder);
       if (isUpdate) {
         openQueueUpdatedModal(savedOrder);
         showToast(`${savedOrder.id} diperbarui di Antrean Mobil!`);
