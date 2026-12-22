@@ -3193,15 +3193,75 @@
       testGoogleSheetConnection();
     }
 
-    // Auto-pull ringan untuk Kasir/Owner saat tab aplikasi kembali dibuka/aktif
+    // Silent Auto-Pull untuk Kasir/Owner di device/browser lain (tanpa toast & tanpa push balik)
+    // Otomatis ditunda jika sedang ada proses sync atau antrean hapus (deletedIds) agar tidak bentrok.
     let lastAutoPullAt = Date.now();
+    async function silentPullFromGoogleSheet() {
+      const url = (appState.settings?.googleSheetUrl || '').trim();
+      if (!url || isSyncingSheet) return;
+      // Jangan tarik data jika masih ada penghapusan lokal yang belum terkirim
+      const hasPendingDeletes = appState.deletedIds && Object.values(appState.deletedIds).some(arr => Array.isArray(arr) && arr.length > 0);
+      if (hasPendingDeletes || sheetPushTimer) return;
+      // Jangan ganggu jika user sedang mengetik di input/textarea
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+
+      lastAutoPullAt = Date.now();
+      isSyncingSheet = true;
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const res = await fetch(`${url}${sep}action=pull`);
+        const json = await res.json();
+        if (!json || json.ok === false || !json.data || typeof json.data !== 'object') return;
+        const d = json.data;
+        let changed = false;
+        const applyIfChanged = (key, nextVal) => {
+          if (!Array.isArray(nextVal)) return;
+          if (JSON.stringify(appState[key]) !== JSON.stringify(nextVal)) {
+            appState[key] = nextVal;
+            changed = true;
+          }
+        };
+        if (Array.isArray(d.users) && d.users.length > 0) applyIfChanged('users', d.users.map(normalizeUser));
+        applyIfChanged('employees', d.employees);
+        applyIfChanged('catalog', d.catalog);
+        applyIfChanged('transactions', d.transactions);
+        applyIfChanged('carQueue', d.carQueue);
+        applyIfChanged('carpetOrders', d.carpetOrders);
+        applyIfChanged('expenses', d.expenses);
+        applyIfChanged('mealLogs', d.mealLogs);
+        applyIfChanged('kasbonLogs', d.kasbonLogs);
+
+        if (changed) {
+          saveAppState(true);
+          renderAll(true);
+          // Jika modal keranjang sedang terbuka, perbarui daftar carwasher & item di dalamnya juga
+          const cartModal = document.getElementById('cartModal');
+          if (cartModal && !cartModal.classList.contains('hidden')) {
+            renderCartModalBody();
+          }
+        }
+        updateHeaderSyncBadge('success');
+      } catch (e) {
+        // Silent fail agar tidak mengganggu kasir saat koneksi sesaat lambat
+      } finally {
+        isSyncingSheet = false;
+      }
+    }
+
+    // Auto-pull saat tab kembali dibuka/aktif
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return;
-      if (!(appState.settings?.googleSheetUrl || '').trim()) return;
-      if (isSyncingSheet || Date.now() - lastAutoPullAt < 5000) return;
-      lastAutoPullAt = Date.now();
-      testGoogleSheetConnection();
+      if (Date.now() - lastAutoPullAt < 4000) return;
+      silentPullFromGoogleSheet();
     });
+
+    // Auto-pull ringan setiap 10 detik untuk browser/device lain yang terus terbuka
+    setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        silentPullFromGoogleSheet();
+      }
+    }, 10000);
   </script>
 </body>
 </html>
