@@ -980,6 +980,32 @@
       }
     }
 
+    // Fast Sync 1 item ke 1 sheet saja (jauh lebih cepat daripada pushStateToGoogleSheet)
+    async function fastUpsertItem(collection, item) {
+      saveAppState(true);
+      const url = (appState.settings?.googleSheetUrl || '').trim();
+      if (!url || !collection || !item) return;
+      updateHeaderSyncBadge('syncing');
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'upsert', collection, item }),
+        });
+        const json = await res.json().catch(() => ({ ok: true }));
+        if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan item');
+        if (json && json.data && Array.isArray(json.data[collection])) {
+          appState[collection] = json.data[collection];
+          saveAppState(true);
+          renderAll(true);
+        }
+        updateHeaderSyncBadge('success');
+      } catch (err) {
+        updateHeaderSyncBadge('error');
+        showToast('Gagal fast sync: ' + err.message, 'error');
+      }
+    }
+
     function updateHeaderSyncBadge(status) {
       sheetSyncStatus = status || 'local';
       const dot = document.getElementById('headerSyncDot');
@@ -2794,7 +2820,7 @@
     function buildAdminCatalogPage() {
       return `
         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-          <form onsubmit="appState.catalog.push({id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}); syncAction(); renderAll(); showToast('Item ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <form onsubmit="const newItem={id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}; appState.catalog.push(newItem); renderAll(); fastUpsertItem('catalog', newItem); showToast('Item ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             <input id="newCatName" type="text" required placeholder="Nama layanan / menu" class="px-3 py-2 rounded-xl font-bold" />
             <select id="newCatType" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASH">Carwash</option><option value="FnB">F&B</option></select>
             <input id="newCatPrice" type="number" min="0" step="1000" required placeholder="Harga" class="px-3 py-2 rounded-xl font-bold" />
@@ -3166,6 +3192,16 @@
     if ((appState.settings?.googleSheetUrl || '').trim()) {
       testGoogleSheetConnection();
     }
+
+    // Auto-pull ringan untuk Kasir/Owner saat tab aplikasi kembali dibuka/aktif
+    let lastAutoPullAt = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!(appState.settings?.googleSheetUrl || '').trim()) return;
+      if (isSyncingSheet || Date.now() - lastAutoPullAt < 5000) return;
+      lastAutoPullAt = Date.now();
+      testGoogleSheetConnection();
+    });
   </script>
 </body>
 </html>
