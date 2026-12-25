@@ -2108,6 +2108,8 @@
       }
       appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
       closeModal('cartModal');
+      appState.activePage = 'pos';
+      appState.posSubView = 'CAR_QUEUE';
       lastLocalMutationAt = Date.now();
       saveAppState(true);
       renderAll(true);
