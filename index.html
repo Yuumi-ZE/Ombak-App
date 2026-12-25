@@ -1178,8 +1178,10 @@
       isSyncingSheet = true;
       updateHeaderSyncBadge('syncing');
       try {
-        const pendingDeletes = (isOwner() && appState.deletedIds && typeof appState.deletedIds === 'object')
-          ? JSON.parse(JSON.stringify(appState.deletedIds))
+        const pendingDeletes = (appState.deletedIds && typeof appState.deletedIds === 'object')
+          ? (isOwner()
+              ? JSON.parse(JSON.stringify(appState.deletedIds))
+              : (Array.isArray(appState.deletedIds.carQueue) ? { carQueue: [...appState.deletedIds.carQueue] } : {}))
           : {};
         const res = await fetch(url, {
           method: 'POST',
@@ -1197,7 +1199,12 @@
           if (Array.isArray(d.users) && d.users.length > 0) appState.users = filterOutPendingDeletes('users', d.users.map(normalizeUser));
           if (Array.isArray(d.employees)) appState.employees = filterOutPendingDeletes('employees', d.employees);
           if (Array.isArray(d.catalog)) appState.catalog = filterOutPendingDeletes('catalog', d.catalog);
-          if (Array.isArray(d.transactions)) appState.transactions = filterOutPendingDeletes('transactions', d.transactions);
+          if (Array.isArray(d.transactions)) {
+            const serverTrx = filterOutPendingDeletes('transactions', d.transactions);
+            const serverIds = new Set(serverTrx.map(t => String(t?.id || '').trim()));
+            const localOnly = (appState.transactions || []).filter(t => !serverIds.has(String(t?.id || '').trim()));
+            appState.transactions = filterOutPendingDeletes('transactions', [...localOnly, ...serverTrx]);
+          }
           if (Array.isArray(d.carQueue)) appState.carQueue = filterOutPendingDeletes('carQueue', d.carQueue);
           if (Array.isArray(d.carpetOrders)) appState.carpetOrders = filterOutPendingDeletes('carpetOrders', d.carpetOrders);
           if (Array.isArray(d.expenses)) appState.expenses = filterOutPendingDeletes('expenses', d.expenses);
@@ -3026,7 +3033,8 @@
                   <button type="button" onclick="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.getsMealAllowance=!x.getsMealAllowance; syncAction(); renderAll(true);" class="px-3 py-1.5 rounded-xl font-extrabold ${e.getsMealAllowance ? 'bg-emerald-500 hover:bg-emerald-600 text-white border border-emerald-600' : 'bg-rose-500 hover:bg-rose-600 text-white border border-rose-600'}">Uang Makan</button>
                   <button type="button" onclick="markDeleted('employees','${escapeJsAttr(e.id)}'); appState.employees=appState.employees.filter(i=>i.id!=='${escapeJsAttr(e.id)}'); renderAll(true);" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>
                 </div>
-              </div>`}).join('') || '<div class="p-6 text-center text-slate-400">Belum ada pegawai.</div>'}
+              </div>`;
+            }).join('') || '<div class="p-6 text-center text-slate-400">Belum ada pegawai.</div>'}
           </div>
         </div>`;
     }
