@@ -328,8 +328,8 @@
         <span data-icon="check-circle-2" data-icon-cls="w-6 h-6"></span>
       </div>
       <div class="space-y-1.5">
-        <h3 class="text-base font-extrabold text-slate-900">Disimpan ke Antrean Mobil</h3>
-        <p id="queueUpdatedModalText" class="text-xs text-slate-600 leading-relaxed">Perubahan berhasil disimpan ke Antrean Mobil.</p>
+        <h3 class="text-base font-extrabold text-slate-900">Disimpan ke Antrean Kendaraan</h3>
+        <p id="queueUpdatedModalText" class="text-xs text-slate-600 leading-relaxed">Perubahan berhasil disimpan ke Antrean Kendaraan.</p>
       </div>
       <button type="button" onclick="closeQueueUpdatedModal()" class="w-full py-2.5 rounded-xl brand-btn text-xs font-extrabold">Tutup</button>
     </div>
@@ -1079,6 +1079,7 @@
       try {
         const res = await fetch(url, {
           method: 'POST',
+          redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             action: 'upsert',
@@ -1099,6 +1100,7 @@
         renderAll(true);
         updateHeaderSyncBadge('success');
       } catch (err) {
+        console.error('fastUpsertItem error:', err);
         updateHeaderSyncBadge('error');
         showToast('Gagal menyimpan ke database: ' + err.message, 'error');
       } finally {
@@ -1185,6 +1187,7 @@
           : {};
         const res = await fetch(url, {
           method: 'POST',
+          redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
             state: appState,
@@ -1217,6 +1220,7 @@
         updateHeaderSyncBadge('success');
         if (showMsg) showToast('Sinkronisasi ke Google Spreadsheet sukses!');
       } catch (err) {
+        console.error('pushStateToGoogleSheet error:', err);
         updateHeaderSyncBadge('error');
         if (showMsg) showToast('Gagal sync ke Google Spreadsheet: ' + err.message, 'error');
       } finally {
@@ -1917,7 +1921,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="setPosSubView('${subView === 'CAR_QUEUE' ? 'CATALOG' : 'CAR_QUEUE'}')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${subView === 'CAR_QUEUE' ? 'btn-dark' : 'bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200/80'}">
-              ${icon('car')}<span>Antrean Mobil</span>
+              ${icon('car')}<span>Antrean Kendaraan</span>
               ${activeCarQueueCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-xs font-extrabold ${subView === 'CAR_QUEUE' ? 'bg-white text-indigo-700' : 'bg-sky-600 text-white'}">${activeCarQueueCount}</span>` : ''}
             </button>
             <button type="button" onclick="setPosSubView('${subView === 'CARPET_QUEUE' ? 'CATALOG' : 'CARPET_QUEUE'}')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${subView === 'CARPET_QUEUE' ? 'btn-amber' : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80'}">
@@ -2059,7 +2063,7 @@
             </div>` : ''}
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button type="button" onclick="saveCartToCarQueue()" class="w-full py-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold flex items-center justify-center gap-1.5">${icon('car')}<span>${recalledId ? 'Update Antrean Mobil' : 'Simpan ke Antrean Mobil'}</span></button>
+          <button type="button" onclick="saveCartToCarQueue()" class="w-full py-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold flex items-center justify-center gap-1.5">${icon('car')}<span>${recalledId ? 'Update Antrean Kendaraan' : 'Simpan ke Antrean Kendaraan'}</span></button>
           <button type="button" onclick="completeCheckout()" class="w-full py-3 rounded-xl brand-btn text-xs font-extrabold flex items-center justify-center gap-1.5">${icon('check-circle-2')}<span>Checkout & Bayar</span></button>
         </div>`;
     }
@@ -2110,17 +2114,17 @@
       fastUpsertItem('carQueue', savedOrder);
       if (isUpdate) {
         openQueueUpdatedModal(savedOrder);
-        showToast(`${savedOrder.id} diperbarui di Antrean Mobil!`);
+        showToast(`${savedOrder.id} diperbarui di Antrean Kendaraan!`);
       } else {
         openCarQueueReceiptModal(savedOrder.id, true);
-        showToast(`${savedOrder.id} disimpan ke Antrean Mobil!`);
+        showToast(`${savedOrder.id} disimpan ke Antrean Kendaraan!`);
       }
     }
     function openQueueUpdatedModal(ord) {
       const vehicleLabel = String(ord.carBrand || '').trim() || 'Kendaraan';
       const el = document.getElementById('queueUpdatedModalText');
       if (el) {
-        el.innerHTML = `Antrean <b>${escapeHtml(ord.id)}</b> (${escapeHtml(vehicleLabel)} • ${escapeHtml(ord.customer)}) berhasil disimpan kembali ke <b>Antrean Mobil</b>.`;
+        el.innerHTML = `Antrean <b>${escapeHtml(ord.id)}</b> (${escapeHtml(vehicleLabel)} • ${escapeHtml(ord.customer)}) berhasil disimpan kembali ke <b>Antrean Kendaraan</b>.`;
       }
       openModal('queueUpdatedModal');
       refreshStaticIcons();
@@ -2192,17 +2196,17 @@
       const vehicleLabel = String(ord.carBrand || '').trim() || 'Kendaraan';
       receiptModalCloseRedirect = redirectOnClose ? 'CAR_QUEUE' : null;
       receiptModalPrintLabel = `tiket antrean ${ord.id}`;
-      document.getElementById('receiptModalTitle').textContent = redirectOnClose ? 'Disimpan ke Antrean Mobil' : 'Tiket Antrean Mobil';
+      document.getElementById('receiptModalTitle').textContent = redirectOnClose ? 'Disimpan ke Antrean Kendaraan' : 'Tiket Antrean Kendaraan';
       document.getElementById('receiptPrinterStatusLabel').textContent = `${ord.id} • Belum masuk Riwayat Transaksi`;
       const banner = document.getElementById('receiptSavedBanner');
-      document.getElementById('receiptSavedBannerTitle').textContent = 'Berhasil Masuk Antrean Mobil!';
-      document.getElementById('receiptSavedBannerSub').textContent = 'Tekan Tutup untuk membuka Antrean Mobil, atau Cetak tiket antrean.';
+      document.getElementById('receiptSavedBannerTitle').textContent = 'Berhasil Masuk Antrean Kendaraan!';
+      document.getElementById('receiptSavedBannerSub').textContent = 'Tekan Tutup untuk membuka Antrean Kendaraan, atau Cetak tiket antrean.';
       if (redirectOnClose) { banner.classList.remove('hidden'); banner.classList.add('flex'); }
       else { banner.classList.add('hidden'); banner.classList.remove('flex'); }
       document.getElementById('receiptPrintArea').innerHTML = `
         <div class="text-center border-b border-dashed border-slate-400 pb-2">
           <div class="font-bold text-sm">Ombak POS & Carwash</div>
-          <div class="font-bold">*** TIKET ANTREAN MOBIL ***</div>
+          <div class="font-bold">*** TIKET ANTREAN KENDARAAN ***</div>
           <div>Status: BELUM BAYAR</div>
         </div>
         <div class="space-y-0.5 border-b border-dashed border-slate-400 pb-2">
@@ -2291,12 +2295,12 @@
         <div class="space-y-3">
           <div class="force-light-surface p-3.5 rounded-2xl border shadow-card flex flex-wrap items-center justify-between gap-2.5">
             <div>
-              <h3 class="text-sm font-extrabold text-slate-900">Antrean Mobil (${list.length} Aktif)</h3>
+              <h3 class="text-sm font-extrabold text-slate-900">Antrean Kendaraan (${list.length} Aktif)</h3>
               <p class="text-xs text-slate-500">Pesanan tersimpan di sini sebelum Checkout ke Riwayat Transaksi</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               ${ownerMode && filtered.length > 0 ? `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold cursor-pointer"><input type="checkbox" ${allSel ? 'checked' : ''} onchange="toggleBulkSelectAll('carQueue', ${allIdsJson}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua</span></label>` : ''}
-              ${ownerMode && selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('carQueue', 'antrean mobil')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${selIds.length})</span></button>` : ''}
+              ${ownerMode && selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('carQueue', 'antrean kendaraan')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${selIds.length})</span></button>` : ''}
               <div class="relative w-full sm:w-56">
                 <input type="text" value="${escapeHtml(appState.carQueueSearchQuery || '')}" oninput="appState.carQueueSearchQuery=this.value; renderAll();" placeholder="Cari kendaraan / plat / nama..." class="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs font-semibold" />
                 <span class="text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">${icon('search','w-3.5 h-3.5')}</span>
@@ -2307,7 +2311,7 @@
           ${filtered.length === 0 ? `
             <div class="force-light-surface p-10 rounded-2xl border shadow-card text-center space-y-1.5">
               <div class="text-sm font-extrabold text-slate-700">Belum ada kendaraan di antrean</div>
-              <p class="text-xs text-slate-400">Tambahkan layanan di Katalog POS lalu klik "Simpan ke Antrean Mobil" di Keranjang.</p>
+              <p class="text-xs text-slate-400">Tambahkan layanan di Katalog POS lalu klik "Simpan ke Antrean Kendaraan" di Keranjang.</p>
             </div>` : `
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               ${filtered.map(ord => {
