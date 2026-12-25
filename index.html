@@ -862,6 +862,16 @@
       }
     }
 
+    function filterOutPendingDeletes(collection, list) {
+      if (!Array.isArray(list)) return list;
+      const delArr = appState.deletedIds && Array.isArray(appState.deletedIds[collection])
+        ? appState.deletedIds[collection].map(x => String(x).trim())
+        : [];
+      if (delArr.length === 0) return list;
+      const delSet = new Set(delArr);
+      return list.filter(item => !item || !delSet.has(String(item.id || '').trim()));
+    }
+
     let appState = loadAppState();
     sheetSyncStatus = 'local';
 
@@ -944,7 +954,7 @@
         const json = await res.json().catch(() => ({ ok: true }));
         if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan item');
         if (json && json.data && Array.isArray(json.data[collection])) {
-          appState[collection] = json.data[collection];
+          appState[collection] = filterOutPendingDeletes(collection, json.data[collection]);
           saveAppState(true);
           renderAll(true);
         }
@@ -956,7 +966,7 @@
         isSyncingSheet = false;
         if (pendingPushAfterSync) {
           pendingPushAfterSync = false;
-          schedulePushToGoogleSheet();
+          pushStateToGoogleSheet(false);
         }
       }
     }
@@ -1034,19 +1044,19 @@
         });
         const json = await res.json().catch(() => ({ ok: true }));
         if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan ke Sheet');
-        appState.deletedIds = {};
         if (json && json.data && typeof json.data === 'object') {
           const d = json.data;
-          if (Array.isArray(d.users) && d.users.length > 0) appState.users = d.users.map(normalizeUser);
-          if (Array.isArray(d.employees)) appState.employees = d.employees;
-          if (Array.isArray(d.catalog)) appState.catalog = d.catalog;
-          if (Array.isArray(d.transactions)) appState.transactions = d.transactions;
-          if (Array.isArray(d.carQueue)) appState.carQueue = d.carQueue;
-          if (Array.isArray(d.carpetOrders)) appState.carpetOrders = d.carpetOrders;
-          if (Array.isArray(d.expenses)) appState.expenses = d.expenses;
-          if (Array.isArray(d.mealLogs)) appState.mealLogs = d.mealLogs;
-          if (Array.isArray(d.kasbonLogs)) appState.kasbonLogs = d.kasbonLogs;
+          if (Array.isArray(d.users) && d.users.length > 0) appState.users = filterOutPendingDeletes('users', d.users.map(normalizeUser));
+          if (Array.isArray(d.employees)) appState.employees = filterOutPendingDeletes('employees', d.employees);
+          if (Array.isArray(d.catalog)) appState.catalog = filterOutPendingDeletes('catalog', d.catalog);
+          if (Array.isArray(d.transactions)) appState.transactions = filterOutPendingDeletes('transactions', d.transactions);
+          if (Array.isArray(d.carQueue)) appState.carQueue = filterOutPendingDeletes('carQueue', d.carQueue);
+          if (Array.isArray(d.carpetOrders)) appState.carpetOrders = filterOutPendingDeletes('carpetOrders', d.carpetOrders);
+          if (Array.isArray(d.expenses)) appState.expenses = filterOutPendingDeletes('expenses', d.expenses);
+          if (Array.isArray(d.mealLogs)) appState.mealLogs = filterOutPendingDeletes('mealLogs', d.mealLogs);
+          if (Array.isArray(d.kasbonLogs)) appState.kasbonLogs = filterOutPendingDeletes('kasbonLogs', d.kasbonLogs);
         }
+        appState.deletedIds = {};
         saveAppState(true);
         renderAll(true);
         updateHeaderSyncBadge('success');
@@ -1058,7 +1068,7 @@
         isSyncingSheet = false;
         if (pendingPushAfterSync) {
           pendingPushAfterSync = false;
-          schedulePushToGoogleSheet();
+          pushStateToGoogleSheet(false);
         }
       }
     }
@@ -1989,7 +1999,9 @@
       appState.transactions.unshift(trx);
       if (appState.cart.editingCarQueueId) {
         const oldQueueId = appState.cart.editingCarQueueId;
-        markDeleted('carQueue', oldQueueId);
+        if (!appState.deletedIds || typeof appState.deletedIds !== 'object') appState.deletedIds = {};
+        if (!Array.isArray(appState.deletedIds.carQueue)) appState.deletedIds.carQueue = [];
+        if (!appState.deletedIds.carQueue.includes(String(oldQueueId))) appState.deletedIds.carQueue.push(String(oldQueueId));
         appState.carQueue = (appState.carQueue || []).filter(o => o.id !== oldQueueId);
       }
       trx.items.forEach(it => {
@@ -2003,7 +2015,7 @@
       syncAction();
       renderAll(true);
       openReceiptModal(trxId, true);
-      showToast(`Checkout selesai! Transaksi ${trxId} masuk Riwayat.`);
+      showToast(`Checkout selesai! Transaksi ${trxId} sedang disimpan ke database.`);
     }
     function handleReceiptPrintClick() {
       showToast(`Simulasi cetak ${receiptModalPrintLabel} berhasil!`);
@@ -3118,8 +3130,9 @@
         let changed = false;
         const applyIfChanged = (key, nextVal) => {
           if (!Array.isArray(nextVal)) return;
-          if (JSON.stringify(appState[key]) !== JSON.stringify(nextVal)) {
-            appState[key] = nextVal;
+          const cleaned = filterOutPendingDeletes(key, nextVal);
+          if (JSON.stringify(appState[key]) !== JSON.stringify(cleaned)) {
+            appState[key] = cleaned;
             changed = true;
           }
         };
@@ -3146,6 +3159,10 @@
       } catch (e) {
       } finally {
         isSyncingSheet = false;
+        if (pendingPushAfterSync) {
+          pendingPushAfterSync = false;
+          pushStateToGoogleSheet(false);
+        }
       }
     }
 
