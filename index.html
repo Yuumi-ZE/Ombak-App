@@ -921,15 +921,15 @@
       }
     }
 
-    function syncAction() {
-      lastLocalMutationAt = Date.now();
-      saveAppState(true);
-      if ((appState.settings?.googleSheetUrl || '').trim()) {
-        if (sheetPushTimer) {
-          clearTimeout(sheetPushTimer);
-          sheetPushTimer = null;
-        }
-        pushStateToGoogleSheet(true);
+    async function readSheetJson(res) {
+      const text = await res.text();
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${text.slice(0, 120)}`);
+      }
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        throw new Error('Respons bukan JSON (pastikan Code.gs sudah Deploy New Version & akses Anyone).');
       }
     }
 
@@ -955,7 +955,7 @@
             actorRole: isOwner() ? 'OWNER' : 'KASIR',
           }),
         });
-        const json = await res.json().catch(() => ({ ok: true }));
+        const json = await readSheetJson(res);
         if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan item');
         if (json && json.data && Array.isArray(json.data[collection])) {
           appState[collection] = filterOutPendingDeletes(collection, json.data[collection]);
@@ -1046,7 +1046,7 @@
             actorRole: isOwner() ? 'OWNER' : 'KASIR',
           }),
         });
-        const json = await res.json().catch(() => ({ ok: true }));
+        const json = await readSheetJson(res);
         if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan ke Sheet');
         if (json && json.data && typeof json.data === 'object') {
           const d = json.data;
