@@ -402,6 +402,7 @@
           <select id="editCatCategory" class="w-full px-3 py-2 rounded-xl font-bold">
             <option value="CARWASH">Carwash</option>
             <option value="FnB">F&B</option>
+            <option value="LAINNYA">Lainnya</option>
           </select>
         </div>
         <div>
@@ -719,7 +720,7 @@
       return Boolean(it && (it.category === 'CARPET' || it.carpetOrderId));
     }
     function isWashServiceCategory(cat) {
-      return cat === 'CARWASH' || cat === 'CARPET';
+      return cat === 'CARWASH' || cat === 'CARPET' || cat === 'LAINNYA';
     }
     function isCustomPriceItem(it) {
       return Boolean(it && (it.allowCustomPrice || it.customPrice));
@@ -844,6 +845,10 @@
 
     function markDeleted(collection, id) {
       if (!collection || id === undefined || id === null || id === '') return;
+      if (!isOwner()) {
+        showToast('Hanya Owner yang dapat menghapus data dari database.', 'error');
+        return;
+      }
       if (!appState.deletedIds || typeof appState.deletedIds !== 'object') appState.deletedIds = {};
       if (!Array.isArray(appState.deletedIds[collection])) appState.deletedIds[collection] = [];
       const key = String(id).trim();
@@ -929,7 +934,12 @@
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'upsert', collection, item }),
+          body: JSON.stringify({
+            action: 'upsert',
+            collection,
+            item,
+            actorRole: isOwner() ? 'OWNER' : 'KASIR',
+          }),
         });
         const json = await res.json().catch(() => ({ ok: true }));
         if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan item');
@@ -1007,13 +1017,17 @@
       isSyncingSheet = true;
       updateHeaderSyncBadge('syncing');
       try {
-        const pendingDeletes = (appState.deletedIds && typeof appState.deletedIds === 'object')
+        const pendingDeletes = (isOwner() && appState.deletedIds && typeof appState.deletedIds === 'object')
           ? JSON.parse(JSON.stringify(appState.deletedIds))
           : {};
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ state: appState, deletedIds: pendingDeletes }),
+          body: JSON.stringify({
+            state: appState,
+            deletedIds: pendingDeletes,
+            actorRole: isOwner() ? 'OWNER' : 'KASIR',
+          }),
         });
         const json = await res.json().catch(() => ({ ok: true }));
         if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan ke Sheet');
@@ -1698,6 +1712,7 @@
     // =========================================================================
     function getPosTheme(item) {
       if (item.category === 'CARWASH') return { card: 'bg-sky-50/85 border-sky-100 hover:border-sky-300', badge: 'bg-sky-100 text-sky-700', label: isCustomPriceItem(item) ? 'Carwash • Custom' : 'Carwash', btn: 'bg-white hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200/80' };
+      if (item.category === 'LAINNYA') return { card: 'bg-violet-50/85 border-violet-100 hover:border-violet-300', badge: 'bg-violet-100 text-violet-700', label: isCustomPriceItem(item) ? 'Lainnya • Custom' : 'Lainnya', btn: 'bg-white hover:bg-violet-600 text-violet-700 hover:text-white border border-violet-200/80' };
       if (/croissant|snack|roti|kentang|pisang|burger|toast/i.test(item.name)) return { card: 'bg-rose-50/85 border-rose-100 hover:border-rose-300', badge: 'bg-rose-100 text-rose-700', label: 'Snack', btn: 'bg-white hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200/80' };
       return { card: 'bg-amber-50/85 border-amber-100 hover:border-amber-300', badge: 'bg-amber-100 text-amber-800', label: 'F&B', btn: 'bg-white hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200/80' };
     }
@@ -1710,10 +1725,12 @@
 
       const hasCarwash = appState.catalog.some(c => c.category === 'CARWASH');
       const hasCoffee = appState.catalog.some(c => c.category === 'FnB');
+      const hasOther = appState.catalog.some(c => c.category === 'LAINNYA');
       const availableTabs = [
         { id: 'ALL', label: 'Semua' },
         ...(hasCarwash ? [{ id: 'CARWASH', label: 'Carwash' }] : []),
         ...(hasCoffee ? [{ id: 'FnB', label: 'F&B' }] : []),
+        ...(hasOther ? [{ id: 'LAINNYA', label: 'Lainnya' }] : []),
         { id: 'CARPET', label: 'Karpet' },
       ];
       if (!availableTabs.some(t => t.id === appState.posCategoryFilter)) {
@@ -2758,7 +2775,7 @@
         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
           <form onsubmit="const newItem={id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}; appState.catalog.push(newItem); renderAll(true); fastUpsertItem('catalog', newItem); showToast('Item ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             <input id="newCatName" type="text" required placeholder="Nama layanan / menu" class="px-3 py-2 rounded-xl font-bold" />
-            <select id="newCatType" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASH">Carwash</option><option value="FnB">F&B</option></select>
+            <select id="newCatType" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASH">Carwash</option><option value="FnB">F&B</option><option value="LAINNYA">Lainnya</option></select>
             <input id="newCatPrice" type="number" min="0" step="1000" required placeholder="Harga" class="px-3 py-2 rounded-xl font-bold" />
             <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah Item</button>
           </form>
@@ -3138,7 +3155,7 @@
       if (document.visibilityState === 'visible') {
         silentPullFromGoogleSheet();
       }
-    }, 10000);
+    }, 5000);
   </script>
 </body>
 </html>
