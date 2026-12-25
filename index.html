@@ -1100,8 +1100,8 @@
       updateHeaderSyncBadge('syncing');
       try {
         const sep = url.includes('?') ? '&' : '?';
-        const res = await fetch(`${url}${sep}action=pull`);
-        const json = await res.json();
+        const res = await fetch(`${url}${sep}action=pull&_t=${Date.now()}`, { cache: 'no-store' });
+        const json = await readSheetJson(res);
         if (!json || json.ok === false) throw new Error(json?.error || 'Respons tidak valid');
         if (json.data && typeof json.data === 'object') {
           const d = json.data;
@@ -1551,15 +1551,15 @@
               <tbody class="divide-y divide-slate-100">
                 ${pagedTrx.length === 0 ? `<tr><td colspan="${canReprint ? 6 : 5}" class="py-8 text-center text-slate-400">Tidak ada transaksi pada rentang tanggal ini.</td></tr>` : pagedTrx.map(trx => {
                   const m = calculateTrxMetrics(trx);
-                  const vehicleLabel = String(trx.carBrand || '').trim() || 'Kendaraan';
-                  const carInfo = [vehicleLabel, formatPlateLabel(trx.plateNumber)].filter(Boolean).join(' • ');
+                  const isCarpetTrx = (trx.items || []).some(isCarpetItem);
+                  const vehicleLabel = String(trx.carBrand || '').trim() || (isCarpetTrx ? 'Karpet' : 'Kendaraan');
+                  const carInfo = isCarpetTrx
+                    ? `Jenis: ${escapeHtml(vehicleLabel)}`
+                    : [vehicleLabel, formatPlateLabel(trx.plateNumber)].filter(Boolean).join(' • ');
                   return `
                     <tr class="hover:bg-indigo-50/30">
                       <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.id)}</div><div class="text-xs text-slate-400">${escapeHtml(trx.date)} • ${escapeHtml(trx.time)}</div></td>
-                      <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.customer)}</div><div class="text-xs text-slate-400">${escapeHtml(carInfo)}</div></td>
-                      <td class="py-2.5 px-3.5 text-slate-600">${trx.items.map(i => `${i.qty}x ${escapeHtml(i.name)}`).join(', ')}</td>
-                      <td class="py-2.5 px-3.5"><span class="px-2 py-0.5 rounded-md bg-slate-100 font-bold text-slate-700">${escapeHtml(trx.paymentMethod)}</span></td>
-                      <td class="py-2.5 px-3.5 text-right font-extrabold text-indigo-600">${formatRupiah(m.grandTotal)}</td>
+                      <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.customer)}</div><div class="text-xs text-slate-400">${carInfo}</div></td>
                       ${canReprint ? `<td class="py-2.5 px-3.5 text-right"><button type="button" onclick="openReceiptModal('${escapeJsAttr(trx.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-600 hover:text-white text-xs font-bold">${icon('printer','w-3.5 h-3.5')}<span>Struk</span></button></td>` : ''}
                     </tr>`;
                 }).join('')}
@@ -2088,7 +2088,8 @@
       const trx = appState.transactions.find(t => t.id === trxId);
       if (!trx) return;
       const m = calculateTrxMetrics(trx);
-      const vehicleLabel = String(trx.carBrand || '').trim() || 'Kendaraan';
+      const isCarpetTrx = (trx.items || []).some(isCarpetItem);
+      const vehicleLabel = String(trx.carBrand || '').trim() || (isCarpetTrx ? 'Karpet' : 'Kendaraan');
       const rcpt = appState.settings.receipt || { storeName: 'Ombak POS & Carwash', address: 'Jl. Sudirman No. 88, Pekanbaru', phone: '0812-3456-7890', footer: 'Terima kasih atas kunjungan Anda!', paperSize: '58mm' };
       receiptModalCloseRedirect = null;
       receiptModalPrintLabel = `struk thermal ${rcpt.paperSize}`;
@@ -2119,7 +2120,7 @@
           <div>No: ${escapeHtml(trx.id)}</div>
           <div>Tgl: ${escapeHtml(trx.date)} ${escapeHtml(trx.time)}</div>
           <div>Pelanggan: ${escapeHtml(trx.customer)}</div>
-          <div>Kendaraan: ${escapeHtml(vehicleLabel)} (${escapeHtml(formatPlateLabel(trx.plateNumber))})</div>
+          <div>${isCarpetTrx ? `Jenis: ${escapeHtml(vehicleLabel)}` : `Kendaraan: ${escapeHtml(vehicleLabel)} (${escapeHtml(formatPlateLabel(trx.plateNumber))})`}</div>
         </div>
         <div class="space-y-1 border-b border-dashed border-slate-400 pb-2">
           ${trx.items.map(it => {
@@ -2424,9 +2425,11 @@
     function buildHistoryRowsHtml(filtered) {
       return filtered.map(trx => {
         const m = calculateTrxMetrics(trx);
+        const isCarpetTrx = (trx.items || []).some(isCarpetItem);
+        const vehicleLabel = String(trx.carBrand || '').trim() || (isCarpetTrx ? 'Karpet' : 'Kendaraan');
         return `<tr class="hover:bg-indigo-50/30">
           <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.id)}</div><div class="text-slate-400">${escapeHtml(trx.date)} • ${escapeHtml(trx.time)}</div></td>
-          <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.customer)}</div><div class="text-slate-400">${escapeHtml(String(trx.carBrand || '').trim() || 'Kendaraan')} • ${escapeHtml(formatPlateLabel(trx.plateNumber))}</div></td>
+          <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.customer)}</div><div class="text-slate-400">${isCarpetTrx ? `Jenis: ${escapeHtml(vehicleLabel)}` : `${escapeHtml(vehicleLabel)} • ${escapeHtml(formatPlateLabel(trx.plateNumber))}`}</div></td>
           <td class="py-2.5 px-3.5 space-y-0.5">${trx.items.map(i => { const ws = (i.washerIds||[]).map(id=>appState.employees.find(e=>e.id===id)?.name).filter(Boolean).join(', '); return `<div>${i.qty}x ${escapeHtml(i.name)} ${ws ? `<span class="text-indigo-500 font-semibold">(${escapeHtml(ws)})</span>` : ''}</div>`; }).join('')}</td>
           <td class="py-2.5 px-3.5"><span class="px-2 py-0.5 rounded-md bg-slate-100 font-bold">${escapeHtml(trx.paymentMethod)}</span></td>
           <td class="py-2.5 px-3.5 text-right font-extrabold text-indigo-600">${formatRupiah(m.grandTotal)}</td>
@@ -3132,7 +3135,7 @@
     async function silentPullFromGoogleSheet() {
       const url = (appState.settings?.googleSheetUrl || '').trim();
       if (!url || isSyncingSheet || sheetSyncStatus === 'error') return;
-      if (Date.now() - lastLocalMutationAt < 12000) return;
+      if (Date.now() - lastLocalMutationAt < 6000) return;
       const hasPendingDeletes = appState.deletedIds && Object.values(appState.deletedIds).some(arr => Array.isArray(arr) && arr.length > 0);
       if (hasPendingDeletes || sheetPushTimer) return;
       const activeTag = document.activeElement?.tagName;
@@ -3142,8 +3145,8 @@
       isSyncingSheet = true;
       try {
         const sep = url.includes('?') ? '&' : '?';
-        const res = await fetch(`${url}${sep}action=pull`);
-        const json = await res.json();
+        const res = await fetch(`${url}${sep}action=pull&_t=${Date.now()}`, { cache: 'no-store' });
+        const json = await readSheetJson(res);
         if (!json || json.ok === false || !json.data || typeof json.data !== 'object') return;
         const d = json.data;
         let changed = false;
@@ -3195,7 +3198,7 @@
       if (document.visibilityState === 'visible') {
         silentPullFromGoogleSheet();
       }
-    }, 10000);
+    }, 6000);
   </script>
 </body>
 </html>
