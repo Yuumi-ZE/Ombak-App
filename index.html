@@ -775,7 +775,7 @@
     let sheetPushTimer = null;
     let isSyncingSheet = false;
     let pendingPushAfterSync = false;
-
+    let lastSheetSyncTime = '';
     function createDefaultState() {
       const today = getSystemDateStr();
       return {
@@ -967,6 +967,9 @@
       const text = document.getElementById('headerSyncText');
       if (!dot || !text) return;
       const hasUrl = Boolean((appState.settings?.googleSheetUrl || '').trim());
+      if (sheetSyncStatus === 'success') {
+        lastSheetSyncTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
       if (!hasUrl && sheetSyncStatus === 'local') {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
         text.textContent = 'Mode Lokal';
@@ -975,7 +978,7 @@
         text.textContent = 'Sync...';
       } else if (sheetSyncStatus === 'success') {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
-        text.textContent = 'Sync Sukses';
+        text.textContent = lastSheetSyncTime ? `Live • ${lastSheetSyncTime}` : 'Live Sync';
       } else if (sheetSyncStatus === 'error') {
         dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
         text.textContent = 'Gagal Sync';
@@ -3137,6 +3140,7 @@
           if (cartModal && !cartModal.classList.contains('hidden')) {
             renderCartModalBody();
           }
+          showToast('Data terbaru diterima dari Google Spreadsheet');
         }
         updateHeaderSyncBadge('success');
       } catch (e) {
