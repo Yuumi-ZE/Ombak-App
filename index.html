@@ -957,11 +957,14 @@
         });
         const json = await readSheetJson(res);
         if (json && json.ok === false) throw new Error(json.error || 'Gagal menyimpan item');
-        if (json && json.data && Array.isArray(json.data[collection])) {
-          appState[collection] = filterOutPendingDeletes(collection, json.data[collection]);
-          saveAppState(true);
-          renderAll(true);
+        // Jangan menimpa array lokal secara membabi buta; pastikan item yang baru disimpan tetap ada di lokal
+        if (Array.isArray(appState[collection])) {
+          const itemId = String(item.id || '').trim();
+          const existsLocal = appState[collection].some(x => String(x?.id || '').trim() === itemId);
+          if (!existsLocal) appState[collection].unshift(item);
         }
+        saveAppState(true);
+        renderAll(true);
         updateHeaderSyncBadge('success');
       } catch (err) {
         updateHeaderSyncBadge('error');
@@ -1964,6 +1967,8 @@
       }
       appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
       closeModal('cartModal');
+      lastLocalMutationAt = Date.now();
+      saveAppState(true);
       renderAll(true);
       fastUpsertItem('carQueue', savedOrder);
       if (isUpdate) {
