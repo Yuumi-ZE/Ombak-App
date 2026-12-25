@@ -1322,14 +1322,6 @@
       };
     }
 
-    function normalizeUser(u) {
-      return {
-        ...u,
-        username: String(u.username ?? '').trim(),
-        password: String(u.password ?? '123').trim(),
-        role: String(u.role ?? 'KASIR').trim().toUpperCase(),
-      };
-    }
     function calcMealExpense(range) {
       const stdMeal = Number(appState.settings.standardDailyMeal) || 15000;
       return (appState.mealLogs || [])
@@ -2175,8 +2167,8 @@
       });
       appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
       closeModal('cartModal');
-      syncAction();
       renderAll(true);
+      syncAction();
       openReceiptModal(trxId, true);
       showToast(`Checkout selesai! Transaksi ${trxId} sedang disimpan ke database.`);
     }
