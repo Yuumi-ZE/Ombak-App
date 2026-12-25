@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>POS Ombak - Carwash & Coffee</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -400,7 +400,8 @@
         <div>
           <label class="block font-bold text-slate-600 mb-1">Kategori</label>
           <select id="editCatCategory" class="w-full px-3 py-2 rounded-xl font-bold">
-            <option value="CARWASH">Carwash</option>
+            <option value="CARWASH">Mobil</option>
+            <option value="MOTOR">Motor</option>
             <option value="FnB">F&B</option>
             <option value="LAINNYA">Lainnya</option>
           </select>
@@ -575,6 +576,23 @@
     </div>
   </div>
 
+  <!-- MODAL KONFIRMASI HAPUS -->
+  <div id="confirmDeleteModal" class="fixed inset-0 z-[110] modal-backdrop hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-rose-100 text-center space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200/80 mx-auto flex items-center justify-center">
+        <span data-icon="trash-2" data-icon-cls="w-6 h-6"></span>
+      </div>
+      <div class="space-y-1.5">
+        <h3 id="confirmDeleteTitle" class="text-base font-extrabold text-slate-900">Konfirmasi Hapus</h3>
+        <p id="confirmDeleteMessage" class="text-xs text-slate-600 leading-relaxed">Apakah Anda yakin ingin menghapus data terpilih?</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" onclick="cancelConfirmDelete()" class="py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+        <button type="button" onclick="executeConfirmDelete()" class="py-2.5 rounded-xl btn-rose text-xs font-extrabold">Ya, Hapus</button>
+      </div>
+    </div>
+  </div>
+
   <datalist id="carBrandDatalist">
     <option value="Toyota Innova Reborn"></option>
     <option value="Toyota Avanza"></option>
@@ -720,7 +738,7 @@
       return Boolean(it && (it.category === 'CARPET' || it.carpetOrderId));
     }
     function isWashServiceCategory(cat) {
-      return cat === 'CARWASH' || cat === 'CARPET' || cat === 'LAINNYA';
+      return cat === 'CARWASH' || cat === 'MOTOR' || cat === 'CARPET' || cat === 'LAINNYA';
     }
     function isCustomPriceItem(it) {
       return Boolean(it && (it.allowCustomPrice || it.customPrice));
@@ -777,73 +795,39 @@
     let pendingPushAfterSync = false;
     let lastSheetSyncTime = '';
     let lastLocalMutationAt = 0;
-    function createDefaultState() {
-      const today = getSystemDateStr();
-      return {
-        currentUserId: null,
-        activePage: 'dashboard',
-        posSubView: 'CATALOG',
-        posCategoryFilter: 'ALL',
-        carpetStatusFilter: 'AKTIF',
-        carpetSearchQuery: '',
-        carQueueSearchQuery: '',
-        historySearchQuery: '',
-        historyPaymentFilter: 'ALL',
-        dashboardCurrentPage: 1,
-        dashboardPageSize: 10,
-        dashboardDateRange: { start: '', end: '' },
-        historyDateRange: { start: '', end: '' },
-        payrollDateRange: { start: '', end: '' },
-        settings: {
-          appBranding: { appName: 'Ombak POS', appSubtitle: 'Carwash & F&B' },
-          receipt: {
-            storeName: 'Ombak POS & Carwash',
-            address: 'Jl. Sudirman No. 88, Pekanbaru',
-            phone: '0812-3456-7890',
-            footer: 'Terima kasih atas kunjungan Anda!',
-            paperSize: '58mm',
-          },
-          printer: { connection: 'BROWSER', paperSize: '58mm', autoPrint: false, copies: 1, connected: false },
-          standardDailyMeal: 15000,
-          washerFeePercent: 30,
-          googleSheetUrl: DEFAULT_GOOGLE_SHEET_URL,
-          nonOwnerPermissions: {
-            canAccessHistory: true,
-            canEditTransaction: false,
-            canDeleteTransaction: false,
-            canReprintReceipt: true,
-            canAccessMealKasbon: true,
-            canAccessPayroll: false,
-            canAccessAdmin: false,
-          },
-        },
-        users: [
-          { id: 'usr-owner', name: 'Owner', username: 'owner', password: '123', role: 'OWNER', position: 'Owner' },
-          { id: 'usr-kasir', name: 'Kasir Utama', username: 'kasir', password: '123', role: 'KASIR', position: 'Kasir' },
-        ],
-        employees: [
-          { id: 'emp-1', name: 'Rizky', roleType: 'CARWASHER', role: 'Carwasher', fixedSalary: 0, getsMealAllowance: true },
-          { id: 'emp-2', name: 'Budi', roleType: 'CARWASHER', role: 'Carwasher', fixedSalary: 0, getsMealAllowance: true },
-          { id: 'emp-3', name: 'Sinta', roleType: 'KASIR', role: 'Kasir', fixedSalary: 1500000, getsMealAllowance: true },
-        ],
-        catalog: [
-          { id: 'cat-1', name: 'Cuci Mobil Reguler', category: 'CARWASH', price: 40000, allowCustomPrice: false },
-          { id: 'cat-2', name: 'Cuci Salju + Vacuum', category: 'CARWASH', price: 55000, allowCustomPrice: false },
-          { id: 'cat-3', name: 'Cuci Motor Matic', category: 'CARWASH', price: 20000, allowCustomPrice: true },
-          { id: 'cat-4', name: 'Es Kopi Susu Gula Aren', category: 'FnB', price: 18000, allowCustomPrice: false },
-          { id: 'cat-5', name: 'Americano Dingin', category: 'FnB', price: 15000, allowCustomPrice: false },
-        ],
-        transactions: [],
-        carQueue: [],
-        carpetOrders: [],
-        expenses: [],
-        mealLogs: [],
-        kasbonLogs: [],
-        deletedIds: {},
-        cart: { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] },
-      };
+    let pendingConfirmDeleteAction = null;
+    let selectedHistoryIds = [];
+    let selectedBulkIds = {
+      carQueue: [],
+      carpetOrders: [],
+      expenses: [],
+      mealLogs: [],
+      kasbonLogs: [],
+      employees: [],
+      catalog: [],
+      users: [],
+    };
+    function openConfirmDeleteModal(title, message, onConfirm) {
+      pendingConfirmDeleteAction = typeof onConfirm === 'function' ? onConfirm : null;
+      const t = document.getElementById('confirmDeleteTitle');
+      const m = document.getElementById('confirmDeleteMessage');
+      if (t) t.textContent = title || 'Konfirmasi Hapus';
+      if (m) m.textContent = message || 'Apakah Anda yakin ingin menghapus data ini?';
+      openModal('confirmDeleteModal');
     }
-
+    function cancelConfirmDelete() {
+      pendingConfirmDeleteAction = null;
+      closeModal('confirmDeleteModal');
+    }
+    function executeConfirmDelete() {
+      const fn = pendingConfirmDeleteAction;
+      pendingConfirmDeleteAction = null;
+      closeModal('confirmDeleteModal');
+      if (fn) {
+        fn();
+        syncAction();
+      }
+    }
     function markDeleted(collection, id) {
       if (!collection || id === undefined || id === null || id === '') return;
       if (!isOwner()) {
@@ -858,20 +842,146 @@
       }
       lastLocalMutationAt = Date.now();
       saveAppState(true);
-      if ((appState.settings?.googleSheetUrl || '').trim()) {
-        if (sheetPushTimer) clearTimeout(sheetPushTimer);
-        sheetPushTimer = setTimeout(() => { pushStateToGoogleSheet(false); }, 1500);
-      }
+      updateHeaderSyncBadge('local');
     }
 
     function filterOutPendingDeletes(collection, list) {
-      if (!Array.isArray(list)) return list;
-      const delArr = appState.deletedIds && Array.isArray(appState.deletedIds[collection])
-        ? appState.deletedIds[collection].map(x => String(x).trim())
-        : [];
-      if (delArr.length === 0) return list;
-      const delSet = new Set(delArr);
-      return list.filter(item => !item || !delSet.has(String(item.id || '').trim()));
+      if (!Array.isArray(list)) return [];
+      const pending = appState?.deletedIds?.[collection];
+      if (!Array.isArray(pending) || pending.length === 0) return list;
+      const delSet = new Set(pending.map(String));
+      return list.filter(item => !delSet.has(String(item?.id ?? '').trim()));
+    }
+
+    function toggleBulkSelect(collection, id, checked) {
+      if (!selectedBulkIds[collection]) selectedBulkIds[collection] = [];
+      const key = String(id);
+      if (checked) {
+        if (!selectedBulkIds[collection].includes(key)) selectedBulkIds[collection].push(key);
+      } else {
+        selectedBulkIds[collection] = selectedBulkIds[collection].filter(x => x !== key);
+      }
+      renderAll(true);
+    }
+
+    function toggleBulkSelectAll(collection, ids, checked) {
+      if (!selectedBulkIds[collection]) selectedBulkIds[collection] = [];
+      const idList = Array.isArray(ids) ? ids.map(String) : [];
+      if (checked) {
+        selectedBulkIds[collection] = Array.from(new Set([...selectedBulkIds[collection], ...idList]));
+      } else {
+        const rmSet = new Set(idList);
+        selectedBulkIds[collection] = selectedBulkIds[collection].filter(x => !rmSet.has(x));
+      }
+      renderAll(true);
+    }
+
+    function deleteBulkSelected(collection, label) {
+      if (!isOwner()) return showToast('Hanya Owner yang dapat menghapus data.', 'error');
+      const ids = [...(selectedBulkIds[collection] || [])];
+      if (!ids.length) return;
+      const count = ids.length;
+      openConfirmDeleteModal(
+        `Hapus ${count} ${label || 'data'}?`,
+        `Anda akan menghapus ${count} ${label || 'data'} terpilih. Perubahan akan langsung disinkronkan setelah dikonfirmasi.`,
+        () => {
+          const delSet = new Set(ids.map(String));
+          ids.forEach(id => markDeleted(collection, id));
+          if (Array.isArray(appState[collection])) {
+            appState[collection] = appState[collection].filter(item => !delSet.has(String(item?.id ?? '')));
+          }
+          selectedBulkIds[collection] = [];
+          renderAll(true);
+          showToast(`${count} ${label || 'data'} terpilih dihapus.`, 'warning');
+        }
+      );
+    }
+
+    function createDefaultState() {
+      const today = getSystemDateStr();
+      return {
+        currentUserId: null,
+        activePage: 'dashboard',
+        posSubView: 'CATALOG',
+        posCategoryFilter: 'ALL',
+        carpetStatusFilter: 'AKTIF',
+        carpetSearchQuery: '',
+        carQueueSearchQuery: '',
+        historySearchQuery: '',
+        historyPaymentFilter: 'ALL',
+        dashboardDateRange: { start: '', end: '' },
+        historyDateRange: { start: '', end: '' },
+        payrollDateRange: { start: '', end: '' },
+        dashboardPageSize: 10,
+        dashboardCurrentPage: 1,
+        deletedIds: {},
+        settings: {
+          googleSheetUrl: DEFAULT_GOOGLE_SHEET_URL,
+          standardDailyMeal: 15000,
+          washerFeePercent: 30,
+          appBranding: {
+            appName: 'Ombak POS',
+            appSubtitle: 'Carwash & Coffee',
+          },
+          receipt: {
+            storeName: 'Ombak POS & Carwash',
+            address: 'Jl. Sudirman No. 88, Pekanbaru',
+            phone: '0812-3456-7890',
+            footer: 'Terima kasih atas kunjungan Anda!',
+            paperSize: '58mm',
+          },
+          printer: {
+            connection: 'BROWSER',
+            paperSize: '58mm',
+            autoPrint: false,
+            copies: 1,
+            connected: false,
+          },
+          nonOwnerPermissions: {
+            canAccessHistory: true,
+            canAccessMealKasbon: true,
+            canAccessPayroll: false,
+            canAccessAdmin: false,
+            canReprintReceipt: true,
+            canEditTransaction: false,
+            canDeleteTransaction: false,
+          },
+        },
+        users: [
+          { id: 'usr-owner', name: 'Owner', username: 'owner', password: '123', role: 'OWNER', position: 'Owner' },
+          { id: 'usr-kasir', name: 'Kasir', username: 'kasir', password: '123', role: 'KASIR', position: 'Kasir' },
+        ],
+        employees: [
+          { id: 'emp-1', name: 'Andi', roleType: 'CARWASHER', role: 'Carwasher', fixedSalary: 0, getsMealAllowance: true },
+          { id: 'emp-2', name: 'Budi', roleType: 'CARWASHER', role: 'Carwasher', fixedSalary: 0, getsMealAllowance: true },
+          { id: 'emp-3', name: 'Siti', roleType: 'KASIR', role: 'Kasir', fixedSalary: 1500000, getsMealAllowance: true },
+        ],
+        catalog: [
+          { id: 'cat-1', name: 'Cuci Mobil Hidrolik', category: 'CARWASH', price: 50000, allowCustomPrice: false },
+          { id: 'cat-2', name: 'Cuci Mobil Body', category: 'CARWASH', price: 35000, allowCustomPrice: false },
+          { id: 'cat-3', name: 'Cuci Motor Matic', category: 'MOTOR', price: 15000, allowCustomPrice: false },
+          { id: 'cat-4', name: 'Cuci Mesin', category: 'LAINNYA', price: 45000, allowCustomPrice: true },
+          { id: 'cat-5', name: 'Lumpur Berat', category: 'LAINNYA', price: 25000, allowCustomPrice: true },
+          { id: 'cat-6', name: 'Kopi Susu Ombak', category: 'FnB', price: 18000, allowCustomPrice: false },
+          { id: 'cat-7', name: 'Es Teh Manis', category: 'FnB', price: 8000, allowCustomPrice: false },
+        ],
+        transactions: [],
+        carQueue: [],
+        carpetOrders: [],
+        expenses: [],
+        mealLogs: [],
+        kasbonLogs: [],
+        cart: {
+          customer: '',
+          carBrand: '',
+          plateNumber: '',
+          paymentMethod: 'Cash',
+          cashReceived: 0,
+          cashManuallyEdited: false,
+          editingCarQueueId: null,
+          items: [],
+        },
+      };
     }
 
     let appState = loadAppState();
@@ -1167,7 +1277,7 @@
         if (isCarpetItem(it)) {
           carpetTotal += sub;
           feePool30 += Math.round(sub * feePct);
-        } else if (it.category === 'CARWASH') {
+        } else if (it.category === 'CARWASH' || it.category === 'MOTOR' || it.category === 'LAINNYA') {
           carwashTotal += sub;
           feePool30 += Math.round(sub * feePct);
         } else {
@@ -1560,6 +1670,9 @@
                     <tr class="hover:bg-indigo-50/30">
                       <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.id)}</div><div class="text-xs text-slate-400">${escapeHtml(trx.date)} • ${escapeHtml(trx.time)}</div></td>
                       <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.customer)}</div><div class="text-xs text-slate-400">${carInfo}</div></td>
+                      <td class="py-2.5 px-3.5 space-y-0.5">${(trx.items || []).map(i => `<div>${i.qty}x ${escapeHtml(i.name)}</div>`).join('')}</td>
+                      <td class="py-2.5 px-3.5"><span class="px-2 py-0.5 rounded-md bg-slate-100 font-bold">${escapeHtml(trx.paymentMethod)}</span></td>
+                      <td class="py-2.5 px-3.5 text-right font-extrabold text-indigo-600">${formatRupiah(m.grandTotal)}</td>
                       ${canReprint ? `<td class="py-2.5 px-3.5 text-right"><button type="button" onclick="openReceiptModal('${escapeJsAttr(trx.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-600 hover:text-white text-xs font-bold">${icon('printer','w-3.5 h-3.5')}<span>Struk</span></button></td>` : ''}
                     </tr>`;
                 }).join('')}
@@ -1740,7 +1853,8 @@
     // 7. KASIR POS & ANTREAN KARPET
     // =========================================================================
     function getPosTheme(item) {
-      if (item.category === 'CARWASH') return { card: 'bg-sky-50/85 border-sky-100 hover:border-sky-300', badge: 'bg-sky-100 text-sky-700', label: isCustomPriceItem(item) ? 'Carwash • Custom' : 'Carwash', btn: 'bg-white hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200/80' };
+      if (item.category === 'CARWASH') return { card: 'bg-sky-50/85 border-sky-100 hover:border-sky-300', badge: 'bg-sky-100 text-sky-700', label: isCustomPriceItem(item) ? 'Mobil • Custom' : 'Mobil', btn: 'bg-white hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200/80' };
+      if (item.category === 'MOTOR') return { card: 'bg-cyan-50/85 border-cyan-100 hover:border-cyan-300', badge: 'bg-cyan-100 text-cyan-700', label: isCustomPriceItem(item) ? 'Motor • Custom' : 'Motor', btn: 'bg-white hover:bg-cyan-600 text-cyan-700 hover:text-white border border-cyan-200/80' };
       if (item.category === 'LAINNYA') return { card: 'bg-violet-50/85 border-violet-100 hover:border-violet-300', badge: 'bg-violet-100 text-violet-700', label: isCustomPriceItem(item) ? 'Lainnya • Custom' : 'Lainnya', btn: 'bg-white hover:bg-violet-600 text-violet-700 hover:text-white border border-violet-200/80' };
       if (/croissant|snack|roti|kentang|pisang|burger|toast/i.test(item.name)) return { card: 'bg-rose-50/85 border-rose-100 hover:border-rose-300', badge: 'bg-rose-100 text-rose-700', label: 'Snack', btn: 'bg-white hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200/80' };
       return { card: 'bg-amber-50/85 border-amber-100 hover:border-amber-300', badge: 'bg-amber-100 text-amber-800', label: 'F&B', btn: 'bg-white hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200/80' };
@@ -1753,11 +1867,13 @@
       const cartQty = appState.cart.items.reduce((s, i) => s + i.qty, 0);
 
       const hasCarwash = appState.catalog.some(c => c.category === 'CARWASH');
+      const hasMotor = appState.catalog.some(c => c.category === 'MOTOR');
       const hasCoffee = appState.catalog.some(c => c.category === 'FnB');
       const hasOther = appState.catalog.some(c => c.category === 'LAINNYA');
       const availableTabs = [
         { id: 'ALL', label: 'Semua' },
-        ...(hasCarwash ? [{ id: 'CARWASH', label: 'Carwash' }] : []),
+        ...(hasCarwash ? [{ id: 'CARWASH', label: 'Mobil' }] : []),
+        ...(hasMotor ? [{ id: 'MOTOR', label: 'Motor' }] : []),
         ...(hasCoffee ? [{ id: 'FnB', label: 'F&B' }] : []),
         ...(hasOther ? [{ id: 'LAINNYA', label: 'Lainnya' }] : []),
         { id: 'CARPET', label: 'Karpet' },
@@ -2146,6 +2262,10 @@
         const vehicleLabel = String(ord.carBrand || '').trim() || 'Kendaraan';
         return [ord.id, ord.customer, vehicleLabel, formatPlateLabel(ord.plateNumber), ...ord.items.map(i => i.name)].join(' ').toLowerCase().includes(q);
       });
+      const ownerMode = isOwner();
+      const selIds = selectedBulkIds.carQueue || [];
+      const allSel = ownerMode && filtered.length > 0 && filtered.every(o => selIds.includes(o.id));
+      const allIdsJson = escapeHtml(JSON.stringify(filtered.map(o => o.id)));
       return `
         <div class="space-y-3">
           <div class="force-light-surface p-3.5 rounded-2xl border shadow-card flex flex-wrap items-center justify-between gap-2.5">
@@ -2154,6 +2274,8 @@
               <p class="text-xs text-slate-500">Pesanan tersimpan di sini sebelum Checkout ke Riwayat Transaksi</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              ${ownerMode && filtered.length > 0 ? `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold cursor-pointer"><input type="checkbox" ${allSel ? 'checked' : ''} onchange="toggleBulkSelectAll('carQueue', ${allIdsJson}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua</span></label>` : ''}
+              ${ownerMode && selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('carQueue', 'antrean mobil')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${selIds.length})</span></button>` : ''}
               <div class="relative w-full sm:w-56">
                 <input type="text" value="${escapeHtml(appState.carQueueSearchQuery || '')}" oninput="appState.carQueueSearchQuery=this.value; renderAll();" placeholder="Cari kendaraan / plat / nama..." class="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs font-semibold" />
                 <span class="text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">${icon('search','w-3.5 h-3.5')}</span>
@@ -2172,11 +2294,13 @@
                 const vehicleLabel = String(ord.carBrand || '').trim() || 'Kendaraan';
                 const washerIds = Array.from(new Set(ord.items.flatMap(it => isWashServiceCategory(it.category) ? (it.washerIds || []) : [])));
                 const ws = washerIds.map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ');
+                const checked = selIds.includes(ord.id);
                 return `
-                  <div class="force-light-surface p-4 rounded-2xl border border-sky-200/80 shadow-card flex flex-col justify-between gap-3 text-xs">
+                  <div class="force-light-surface p-4 rounded-2xl border ${checked ? 'border-rose-300 bg-rose-50/40' : 'border-sky-200/80'} shadow-card flex flex-col justify-between gap-3 text-xs">
                     <div class="space-y-1.5">
                       <div class="flex items-start justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-1.5">
+                          ${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('carQueue', '${escapeJsAttr(ord.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}
                           <span class="font-extrabold text-indigo-600">${escapeHtml(ord.id)}</span>
                           <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-xs font-extrabold uppercase">Antrean</span>
                         </div>
@@ -2270,6 +2394,10 @@
         if (!q) return true;
         return [o.id, o.customer, o.phone, o.carpetType, o.carpetSize].join(' ').toLowerCase().includes(q);
       });
+      const ownerMode = isOwner();
+      const selIds = selectedBulkIds.carpetOrders || [];
+      const allSel = ownerMode && filtered.length > 0 && filtered.every(o => selIds.includes(o.id));
+      const allIdsJson = escapeHtml(JSON.stringify(filtered.map(o => o.id)));
       return `
         <div class="space-y-3">
           <div class="force-light-surface p-3.5 rounded-2xl border shadow-card flex flex-wrap items-center justify-between gap-2.5">
@@ -2282,6 +2410,8 @@
               ].map(t => `<button type="button" onclick="appState.carpetStatusFilter='${t.id}'; renderAll();" class="px-2.5 py-1 rounded-lg ${filter === t.id ? 'bg-brand text-white' : 'text-slate-600 hover:bg-white'}">${t.label}</button>`).join('')}
             </div>
             <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              ${ownerMode && filtered.length > 0 ? `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold cursor-pointer"><input type="checkbox" ${allSel ? 'checked' : ''} onchange="toggleBulkSelectAll('carpetOrders', ${allIdsJson}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua</span></label>` : ''}
+              ${ownerMode && selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('carpetOrders', 'tiket karpet')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${selIds.length})</span></button>` : ''}
               <div class="relative flex-1 sm:w-52">
                 <input type="text" value="${escapeHtml(appState.carpetSearchQuery)}" oninput="appState.carpetSearchQuery=this.value; renderAll();" placeholder="Cari pelanggan / karpet..." class="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs font-semibold" />
                 <span class="text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">${icon('search','w-3.5 h-3.5')}</span>
@@ -2293,18 +2423,19 @@
             ${filtered.map(ord => {
               const ws = (ord.washerIds || []).map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ');
               const isLunas = ord.status === 'LUNAS', isSiap = ord.status === 'SIAP_DIAMBIL';
+              const checked = selIds.includes(ord.id);
               const badge = isLunas ? '<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-600 border border-indigo-200/70 text-xs font-extrabold uppercase">✓ Lunas</span>' : isSiap ? '<span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/70 text-xs font-extrabold uppercase">Siap Diambil</span>' : '<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/70 text-xs font-extrabold uppercase">Dicuci / Jemur</span>';
               return `
-                <div class="force-light-surface p-3.5 rounded-2xl border ${isSiap ? 'border-sky-200' : ''} shadow-card flex flex-col justify-between gap-2.5 text-xs">
+                <div class="force-light-surface p-3.5 rounded-2xl border ${checked ? 'border-rose-300 bg-rose-50/40' : isSiap ? 'border-sky-200' : ''} shadow-card flex flex-col justify-between gap-2.5 text-xs">
                   <div class="space-y-1.5">
-                    <div class="flex items-start justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5"><span class="font-extrabold text-indigo-600">${escapeHtml(ord.id)}</span>${badge}</div><span class="text-sm font-extrabold text-slate-900">${formatRupiah(ord.price)}</span></div>
-                    <div class="text-sm font-extrabold text-slate-900">${escapeHtml(ord.carpetType)} <span class="text-slate-500 font-bold">• ${escapeHtml(ord.carpetSize)}</span></div>
-                    <div class="text-slate-600 font-semibold">Pelanggan: <b>${escapeHtml(ord.customer)}</b>${ord.phone ? ` • ${escapeHtml(ord.phone)}` : ''}</div>
-                    <div class="text-slate-500">Fee 30%: <b class="text-violet-600">${formatRupiah(Math.round(ord.price * 0.30))}</b> • Pencuci: ${ws ? `<b class="text-indigo-700">${escapeHtml(ws)}</b>` : '<span class="text-amber-600 font-bold">Belum dipilih</span>'}</div>
+                    <div class="flex items-start justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('carpetOrders', '${escapeJsAttr(ord.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<span class="font-extrabold text-indigo-600">${escapeHtml(ord.id)}</span>${badge}</div><span class="text-sm font-extrabold text-slate-900">${formatRupiah(ord.price)}</span></div>
+                    <div class="font-extrabold text-slate-900">${escapeHtml(ord.customer)} ${ord.phone ? `<span class="text-slate-400 font-semibold">• ${escapeHtml(ord.phone)}</span>` : ''}</div>
+                    <div class="text-slate-600 font-semibold">${escapeHtml(ord.carpetType)} (${escapeHtml(ord.carpetSize)})</div>
+                    <div class="text-slate-500">Carwasher: ${ws ? `<b class="text-indigo-700">${escapeHtml(ws)}</b>` : '<span class="text-amber-600 font-bold">Belum dipilih</span>'}</div>
                   </div>
-                  <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
+                  <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
                     <div class="flex items-center gap-1">
-                      ${!isLunas && !isSiap ? `<button type="button" onclick="markCarpetReady('${escapeJsAttr(ord.id)}')" class="px-2.5 py-1 rounded-xl bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white border border-sky-200 font-extrabold">✓ Siap</button>` : ''}
+                      ${!isLunas && !isSiap ? `<button type="button" onclick="markCarpetReady('${escapeJsAttr(ord.id)}')" class="px-2 py-1 rounded-xl bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white font-bold">Siap</button>` : ''}
                       ${!isLunas && isSiap ? `<button type="button" onclick="markCarpetWashing('${escapeJsAttr(ord.id)}')" class="px-2 py-1 rounded-xl bg-slate-100 text-slate-600 font-bold">Batal</button>` : ''}
                       ${!isLunas ? `<button type="button" onclick="openEditCarpetOrderModal('${escapeJsAttr(ord.id)}')" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white" title="Edit Tiket">${icon('pencil','w-3.5 h-3.5')}</button>` : ''}
                       <button type="button" onclick="deleteCarpetOrder('${escapeJsAttr(ord.id)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white" title="Hapus">${icon('trash-2','w-3.5 h-3.5')}</button>
@@ -2423,11 +2554,14 @@
     }
 
     function buildHistoryRowsHtml(filtered) {
+      const canDel = canPerform('canDeleteTransaction');
       return filtered.map(trx => {
         const m = calculateTrxMetrics(trx);
         const isCarpetTrx = (trx.items || []).some(isCarpetItem);
         const vehicleLabel = String(trx.carBrand || '').trim() || (isCarpetTrx ? 'Karpet' : 'Kendaraan');
-        return `<tr class="hover:bg-indigo-50/30">
+        const checked = selectedHistoryIds.includes(trx.id);
+        return `<tr class="hover:bg-indigo-50/30 ${checked ? 'bg-rose-50/40' : ''}">
+          ${canDel ? `<td class="py-2.5 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSelectHistoryItem('${escapeJsAttr(trx.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
           <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.id)}</div><div class="text-slate-400">${escapeHtml(trx.date)} • ${escapeHtml(trx.time)}</div></td>
           <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.customer)}</div><div class="text-slate-400">${isCarpetTrx ? `Jenis: ${escapeHtml(vehicleLabel)}` : `${escapeHtml(vehicleLabel)} • ${escapeHtml(formatPlateLabel(trx.plateNumber))}`}</div></td>
           <td class="py-2.5 px-3.5 space-y-0.5">${trx.items.map(i => { const ws = (i.washerIds||[]).map(id=>appState.employees.find(e=>e.id===id)?.name).filter(Boolean).join(', '); return `<div>${i.qty}x ${escapeHtml(i.name)} ${ws ? `<span class="text-indigo-500 font-semibold">(${escapeHtml(ws)})</span>` : ''}</div>`; }).join('')}</td>
@@ -2436,10 +2570,48 @@
           <td class="py-2.5 px-3.5 text-right"><div class="inline-flex gap-1">
             <button type="button" onclick="openReceiptModal('${escapeJsAttr(trx.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-600" title="Print">${icon('printer','w-3.5 h-3.5')}</button>
             ${canPerform('canEditTransaction') ? `<button type="button" onclick="openEditTransactionModal('${escapeJsAttr(trx.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-500 hover:text-white text-slate-600" title="Edit">${icon('pencil','w-3.5 h-3.5')}</button>` : ''}
-            ${canPerform('canDeleteTransaction') ? `<button type="button" onclick="markDeleted('transactions','${escapeJsAttr(trx.id)}'); appState.transactions=appState.transactions.filter(x=>x.id!=='${escapeJsAttr(trx.id)}'); renderAll(true); showToast('Transaksi dihapus','warning');" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-600" title="Hapus">${icon('trash-2','w-3.5 h-3.5')}</button>` : ''}
+            ${canDel ? `<button type="button" onclick="markDeleted('transactions','${escapeJsAttr(trx.id)}'); appState.transactions=appState.transactions.filter(x=>x.id!=='${escapeJsAttr(trx.id)}'); selectedHistoryIds=selectedHistoryIds.filter(x=>x!=='${escapeJsAttr(trx.id)}'); renderAll(true); showToast('Transaksi dihapus','warning');" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-600" title="Hapus">${icon('trash-2','w-3.5 h-3.5')}</button>` : ''}
           </div></td>
         </tr>`;
-      }).join('') || `<tr><td colspan="6" class="py-8 text-center text-slate-400">Tidak ada transaksi.</td></tr>`;
+      }).join('') || `<tr><td colspan="${canDel ? 7 : 6}" class="py-8 text-center text-slate-400">Tidak ada transaksi.</td></tr>`;
+    }
+
+    function toggleSelectHistoryItem(id, checked) {
+      if (checked) {
+        if (!selectedHistoryIds.includes(id)) selectedHistoryIds.push(id);
+      } else {
+        selectedHistoryIds = selectedHistoryIds.filter(x => x !== id);
+      }
+      renderAll(true);
+    }
+
+    function toggleSelectAllHistory(checked) {
+      const filtered = getFilteredHistoryTransactions(true);
+      if (checked) {
+        selectedHistoryIds = filtered.map(t => t.id);
+      } else {
+        selectedHistoryIds = [];
+      }
+      renderAll(true);
+    }
+
+    function deleteSelectedHistoryTransactions() {
+      if (!selectedHistoryIds.length) return;
+      if (!isOwner()) return showToast('Hanya Owner yang dapat menghapus transaksi.', 'error');
+      const ids = [...selectedHistoryIds];
+      const count = ids.length;
+      openConfirmDeleteModal(
+        `Hapus ${count} Transaksi?`,
+        `Anda akan menghapus ${count} transaksi yang dipilih dari Riwayat Transaksi. Tindakan ini akan disinkronkan ke database.`,
+        () => {
+          const delSet = new Set(ids);
+          ids.forEach(id => markDeleted('transactions', id));
+          appState.transactions = appState.transactions.filter(t => !delSet.has(t.id));
+          selectedHistoryIds = [];
+          renderAll(true);
+          showToast(`${count} transaksi terpilih dihapus (sinkron otomatis).`, 'warning');
+        }
+      );
     }
 
     function updateHistoryLiveView() {
@@ -2457,6 +2629,8 @@
       const baseFiltered = getFilteredHistoryTransactions(false);
       const filtered = getFilteredHistoryTransactions(true);
       const periodDisplay = range.start || range.end ? `${range.start || 'Awal'} s/d ${range.end || 'Sekarang'}` : 'Semua Tanggal';
+      const canDel = canPerform('canDeleteTransaction');
+      const allSelected = canDel && filtered.length > 0 && filtered.every(t => selectedHistoryIds.includes(t.id));
       return `
         ${renderDateFilterBar('historyDateRange', periodDisplay)}
         <div id="historyPaymentCards" class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
@@ -2467,13 +2641,19 @@
             <input id="historySearchInput" type="text" value="${escapeHtml(appState.historySearchQuery)}" oninput="appState.historySearchQuery=this.value; updateHistoryLiveView();" placeholder="Cari Merek Mobil / Pelanggan / Plat..." class="w-full pl-8 pr-3 py-2 rounded-xl text-xs font-semibold" />
             <span class="text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">${icon('search','w-3.5 h-3.5')}</span>
           </div>
-          <button type="button" onclick="showToast('Simulasi Export Google Sheet (.xlsx) berhasil!')" class="px-3.5 py-2 rounded-xl btn-emerald text-xs font-extrabold flex items-center gap-2">${icon('file-spreadsheet')}<span>Export Google Sheet (.xlsx)</span></button>
+          <div class="flex flex-wrap items-center gap-2">
+            ${canDel && selectedHistoryIds.length > 0 ? `<button type="button" onclick="deleteSelectedHistoryTransactions()" class="px-3.5 py-2 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1.5">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${selectedHistoryIds.length})</span></button>` : ''}
+            <button type="button" onclick="showToast('Simulasi Export Google Sheet (.xlsx) berhasil!')" class="px-3.5 py-2 rounded-xl btn-emerald text-xs font-extrabold flex items-center gap-2">${icon('file-spreadsheet')}<span>Export Google Sheet (.xlsx)</span></button>
+          </div>
         </div>
         <div class="force-light-surface rounded-2xl border shadow-card overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs min-w-[740px]">
               <thead class="bg-slate-50/90 border-b border-slate-100 text-xs font-bold uppercase text-slate-400">
-                <tr><th class="py-2.5 px-3.5">No. Trx & Tanggal</th><th class="py-2.5 px-3.5">Pelanggan & Kendaraan</th><th class="py-2.5 px-3.5">Item & Pencuci</th><th class="py-2.5 px-3.5">Metode</th><th class="py-2.5 px-3.5 text-right">Total</th><th class="py-2.5 px-3.5 text-right">Aksi</th></tr>
+                <tr>
+                  ${canDel ? `<th class="py-2.5 px-3 w-10"><input type="checkbox" ${allSelected ? 'checked' : ''} onchange="toggleSelectAllHistory(this.checked)" title="Pilih Semua" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
+                  <th class="py-2.5 px-3.5">No. Trx & Tanggal</th><th class="py-2.5 px-3.5">Pelanggan & Kendaraan</th><th class="py-2.5 px-3.5">Item & Pencuci</th><th class="py-2.5 px-3.5">Metode</th><th class="py-2.5 px-3.5 text-right">Total</th><th class="py-2.5 px-3.5 text-right">Aksi</th>
+                </tr>
               </thead>
               <tbody id="historyTableBody" class="divide-y divide-slate-100">
                 ${buildHistoryRowsHtml(filtered)}
@@ -2635,9 +2815,12 @@
             </div>
           </div>
           <div class="lg:col-span-7 force-light-surface rounded-2xl border shadow-card p-5 space-y-3.5">
-            <div class="border-b border-slate-100 pb-3">
-              <h3 class="text-sm font-extrabold text-slate-900">Kelola Pengeluaran Operasional</h3>
-              <p class="text-slate-500">Tambah atau hapus biaya operasional langsung dari halaman Laba Rugi</p>
+            <div class="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900">Kelola Pengeluaran Operasional</h3>
+                <p class="text-slate-500">Tambah atau hapus biaya operasional langsung dari halaman Laba Rugi</p>
+              </div>
+              ${isOwner() && (selectedBulkIds.expenses || []).length > 0 ? `<button type="button" onclick="deleteBulkSelected('expenses', 'pengeluaran')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${selectedBulkIds.expenses.length})</span></button>` : ''}
             </div>
             <form onsubmit="addProfitLossExpense(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
               <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="plExpDate" type="date" value="${getSystemDateStr()}" required class="w-full px-2.5 py-2 rounded-xl font-bold" /></div>
@@ -2648,16 +2831,23 @@
             <div class="overflow-x-auto border border-slate-100 rounded-2xl">
               <table class="w-full text-left">
                 <thead class="bg-slate-50 text-slate-500 font-bold">
-                  <tr><th class="py-2.5 px-3">Tanggal</th><th class="py-2.5 px-3">Keterangan</th><th class="py-2.5 px-3 text-right">Nominal</th><th class="py-2.5 px-3 text-right">Aksi</th></tr>
+                  <tr>
+                    ${isOwner() ? `<th class="py-2.5 px-3 w-10"><input type="checkbox" ${exps.length > 0 && exps.every(e => (selectedBulkIds.expenses || []).includes(e.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('expenses', ${escapeHtml(JSON.stringify(exps.map(e => e.id)))}, this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
+                    <th class="py-2.5 px-3">Tanggal</th><th class="py-2.5 px-3">Keterangan</th><th class="py-2.5 px-3 text-right">Nominal</th><th class="py-2.5 px-3 text-right">Aksi</th>
+                  </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                  ${exps.length === 0 ? '<tr><td colspan="4" class="py-6 text-center text-slate-400">Belum ada pengeluaran pada periode ini.</td></tr>' : exps.map(ex => `
-                    <tr>
+                  ${exps.length === 0 ? `<tr><td colspan="${isOwner() ? 5 : 4}" class="py-6 text-center text-slate-400">Belum ada pengeluaran pada periode ini.</td></tr>` : exps.map(ex => {
+                    const checked = (selectedBulkIds.expenses || []).includes(ex.id);
+                    return `
+                    <tr class="${checked ? 'bg-rose-50/40' : ''}">
+                      ${isOwner() ? `<td class="py-2.5 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('expenses', '${escapeJsAttr(ex.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
                       <td class="py-2.5 px-3">${escapeHtml(ex.date)}</td>
                       <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(ex.title)}</td>
                       <td class="py-2.5 px-3 text-right font-extrabold text-rose-600">${formatRupiah(ex.amount)}</td>
                       <td class="py-2.5 px-3 text-right"><button type="button" onclick="markDeleted('expenses','${escapeJsAttr(ex.id)}'); appState.expenses=appState.expenses.filter(x=>x.id!=='${escapeJsAttr(ex.id)}'); renderAll(true); showToast('Pengeluaran dihapus','warning');" class="text-rose-600 font-bold hover:underline">Hapus</button></td>
-                    </tr>`).join('')}
+                    </tr>`;
+                  }).join('')}
                 </tbody>
               </table>
             </div>
@@ -2684,6 +2874,9 @@
       const empOpts = appState.employees.map(e => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)} (${e.roleType})</option>`).join('');
       const mealTotal = appState.mealLogs.reduce((s, m) => s + stdMeal, 0);
       const kasbonTotal = appState.kasbonLogs.reduce((s, k) => s + (Number(k.amount) || 0), 0);
+      const ownerMode = isOwner();
+      const mealSel = selectedBulkIds.mealLogs || [];
+      const kasbonSel = selectedBulkIds.kasbonLogs || [];
       return `
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div class="bg-amber-50/80 p-3.5 rounded-2xl border border-amber-100 shadow-card">
@@ -2714,7 +2907,8 @@
               <input id="mlTaken" type="number" min="0" step="1000" value="0" class="px-2.5 py-2 rounded-xl font-bold" />
               <button type="submit" class="sm:col-span-3 py-2 rounded-xl brand-btn font-extrabold">+ Catat Uang Makan</button>
             </form>
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.mealLogs.map(m => { const name = appState.employees.find(e=>e.id===m.employeeId)?.name || 'Pegawai'; const add = Math.max(0, stdMeal - (Number(m.amountTaken)||0)); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div><b>${escapeHtml(name)}</b> • ${escapeHtml(m.date)}<div class="text-slate-500">Diambil: ${formatRupiah(m.amountTaken)} • Masuk gaji: <b class="text-emerald-600">+${formatRupiah(add)}</b></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('MEAL','${escapeJsAttr(m.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
+            ${ownerMode && appState.mealLogs.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.mealLogs.every(m => mealSel.includes(m.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('mealLogs', ${escapeHtml(JSON.stringify(appState.mealLogs.map(m => m.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.mealLogs.length})</span></label>${mealSel.length > 0 ? `<button type="button" onclick="deleteBulkSelected('mealLogs', 'uang makan')" class="px-2.5 py-1 rounded-lg btn-rose font-extrabold">Hapus Terpilih (${mealSel.length})</button>` : ''}</div>` : ''}
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.mealLogs.map(m => { const name = appState.employees.find(e=>e.id===m.employeeId)?.name || 'Pegawai'; const add = Math.max(0, stdMeal - (Number(m.amountTaken)||0)); const checked = mealSel.includes(m.id); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}"><div class="flex items-center gap-2">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('mealLogs', '${escapeJsAttr(m.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<div><b>${escapeHtml(name)}</b> • ${escapeHtml(m.date)}<div class="text-slate-500">Diambil: ${formatRupiah(m.amountTaken)} • Masuk gaji: <b class="text-emerald-600">+${formatRupiah(add)}</b></div></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('MEAL','${escapeJsAttr(m.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
           </div>
           <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
             <h3 class="text-sm font-extrabold text-slate-900">Catatan Kasbon Pegawai</h3>
@@ -2724,7 +2918,8 @@
               <input id="kbAmt" type="number" min="1000" step="1000" placeholder="Nominal" required class="px-2.5 py-2 rounded-xl font-bold" />
               <button type="submit" class="sm:col-span-3 py-2 rounded-xl btn-rose font-extrabold">+ Catat Kasbon</button>
             </form>
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.kasbonLogs.map(k => { const name = appState.employees.find(e=>e.id===k.employeeId)?.name || 'Pegawai'; return `<div class="px-3 py-2.5 flex justify-between items-center gap-2"><div><b>${escapeHtml(name)}</b> • ${escapeHtml(k.date)}<div class="text-rose-600 font-extrabold">-${formatRupiah(k.amount)}</div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('KASBON','${escapeJsAttr(k.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('kasbonLogs','${escapeJsAttr(k.id)}'); appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
+            ${ownerMode && appState.kasbonLogs.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.kasbonLogs.every(k => kasbonSel.includes(k.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('kasbonLogs', ${escapeHtml(JSON.stringify(appState.kasbonLogs.map(k => k.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.kasbonLogs.length})</span></label>${kasbonSel.length > 0 ? `<button type="button" onclick="deleteBulkSelected('kasbonLogs', 'kasbon')" class="px-2.5 py-1 rounded-lg btn-rose font-extrabold">Hapus Terpilih (${kasbonSel.length})</button>` : ''}</div>` : ''}
+            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.kasbonLogs.map(k => { const name = appState.employees.find(e=>e.id===k.employeeId)?.name || 'Pegawai'; const checked = kasbonSel.includes(k.id); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}"><div class="flex items-center gap-2">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('kasbonLogs', '${escapeJsAttr(k.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<div><b>${escapeHtml(name)}</b> • ${escapeHtml(k.date)}<div class="text-rose-600 font-extrabold">-${formatRupiah(k.amount)}</div></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('KASBON','${escapeJsAttr(k.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('kasbonLogs','${escapeJsAttr(k.id)}'); appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
           </div>
         </div>`;
     }
@@ -2778,6 +2973,8 @@
     }
 
     function buildAdminEmployeesPage() {
+      const ownerMode = isOwner();
+      const selIds = selectedBulkIds.employees || [];
       return `
         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
           <form onsubmit="const r=document.getElementById('newEmpRole').value; const newEmp={id:'emp-'+Date.now(),name:document.getElementById('newEmpName').value.trim(),roleType:r,role:r==='KASIR'?'Kasir':'Carwasher',fixedSalary:r==='KASIR'?1500000:0,getsMealAllowance:true}; appState.employees.push(newEmp); renderAll(true); fastUpsertItem('employees', newEmp); showToast('Pegawai ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -2785,12 +2982,18 @@
             <select id="newEmpRole" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASHER">Carwasher (Fee 30%)</option><option value="KASIR">Kasir (Gaji Tetap)</option></select>
             <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah Pegawai</button>
           </form>
+          ${ownerMode && appState.employees.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.employees.every(e => selIds.includes(e.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('employees', ${escapeHtml(JSON.stringify(appState.employees.map(e => e.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.employees.length})</span></label>${selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('employees', 'pegawai')" class="px-3 py-1.5 rounded-xl btn-rose font-extrabold">Hapus Terpilih (${selIds.length})</button>` : ''}</div>` : ''}
           <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">
-            ${appState.employees.map(e => `
-              <div class="p-3.5 flex flex-wrap justify-between items-center gap-2">
-                <div>
-                  <b class="text-sm text-slate-900">${escapeHtml(e.name)}</b>
-                  <div class="text-slate-500">${e.roleType === 'KASIR' ? `Kasir • Gaji Fix: <b>${formatRupiah(e.fixedSalary)}</b>` : 'Carwasher • Fee 30%'} • Uang Makan: ${e.getsMealAllowance ? 'Aktif' : 'Nonaktif'}</div>
+            ${appState.employees.map(e => {
+              const checked = selIds.includes(e.id);
+              return `
+              <div class="p-3.5 flex flex-wrap justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}">
+                <div class="flex items-center gap-2.5">
+                  ${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('employees', '${escapeJsAttr(e.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}
+                  <div>
+                    <b class="text-sm text-slate-900">${escapeHtml(e.name)}</b>
+                    <div class="text-slate-500">${e.roleType === 'KASIR' ? `Kasir • Gaji Fix: <b>${formatRupiah(e.fixedSalary)}</b>` : 'Carwasher • Fee 30%'} • Uang Makan: ${e.getsMealAllowance ? 'Aktif' : 'Nonaktif'}</div>
+                  </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <select onchange="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.roleType=this.value; x.role=this.value==='KASIR'?'Kasir':'Carwasher'; if(this.value==='KASIR'&&!x.fixedSalary)x.fixedSalary=1500000; if(this.value==='CARWASHER')x.fixedSalary=0; syncAction(); renderAll(true);" class="px-2.5 py-1.5 rounded-xl border border-slate-200 font-bold">
@@ -2807,16 +3010,19 @@
     }
 
     function buildAdminCatalogPage() {
+      const ownerMode = isOwner();
+      const selIds = selectedBulkIds.catalog || [];
       return `
         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
           <form onsubmit="const newItem={id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}; appState.catalog.push(newItem); renderAll(true); fastUpsertItem('catalog', newItem); showToast('Item ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             <input id="newCatName" type="text" required placeholder="Nama layanan / menu" class="px-3 py-2 rounded-xl font-bold" />
-            <select id="newCatType" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASH">Carwash</option><option value="FnB">F&B</option><option value="LAINNYA">Lainnya</option></select>
+            <select id="newCatType" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASH">Mobil</option><option value="MOTOR">Motor</option><option value="FnB">F&B</option><option value="LAINNYA">Lainnya</option></select>
             <input id="newCatPrice" type="number" min="0" step="1000" required placeholder="Harga" class="px-3 py-2 rounded-xl font-bold" />
             <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah Item</button>
           </form>
+          ${ownerMode && appState.catalog.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.catalog.every(c => selIds.includes(c.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('catalog', ${escapeHtml(JSON.stringify(appState.catalog.map(c => c.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.catalog.length})</span></label>${selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('catalog', 'item katalog')" class="px-3 py-1.5 rounded-xl btn-rose font-extrabold">Hapus Terpilih (${selIds.length})</button>` : ''}</div>` : ''}
           <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">
-            ${appState.catalog.map(c => `<div class="p-3.5 flex flex-wrap justify-between items-center gap-2"><div><b class="text-sm text-slate-900">${escapeHtml(c.name)}</b><div class="text-slate-500">${c.category}${c.allowCustomPrice ? ' • Harga Custom' : ''}</div></div><div class="flex items-center gap-2"><b class="text-indigo-600">${formatRupiah(c.price)}</b><button type="button" onclick="openEditCatalogModal('${escapeJsAttr(c.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('catalog','${escapeJsAttr(c.id)}'); appState.catalog=appState.catalog.filter(i=>i.id!=='${escapeJsAttr(c.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`).join('')}
+            ${appState.catalog.map(c => { const checked = selIds.includes(c.id); return `<div class="p-3.5 flex flex-wrap justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}"><div class="flex items-center gap-2.5">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('catalog', '${escapeJsAttr(c.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<div><b class="text-sm text-slate-900">${escapeHtml(c.name)}</b><div class="text-slate-500">${c.category}${c.allowCustomPrice ? ' • Harga Custom' : ''}</div></div></div><div class="flex items-center gap-2"><b class="text-indigo-600">${formatRupiah(c.price)}</b><button type="button" onclick="openEditCatalogModal('${escapeJsAttr(c.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('catalog','${escapeJsAttr(c.id)}'); appState.catalog=appState.catalog.filter(i=>i.id!=='${escapeJsAttr(c.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}
           </div>
         </div>`;
     }
@@ -2841,6 +3047,9 @@
 
     function buildAdminUsersPage() {
       const cur = getCurrentUser();
+      const ownerMode = isOwner();
+      const deletableIds = appState.users.filter(u => !cur || cur.id !== u.id).map(u => u.id);
+      const selIds = selectedBulkIds.users || [];
       return `
         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
           <div>
@@ -2854,15 +3063,20 @@
             <select id="admUsrRole" class="px-3 py-2 rounded-xl font-bold"><option value="KASIR">KASIR (Terbatas)</option><option value="OWNER">OWNER (Full Akses)</option></select>
             <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah User</button>
           </form>
+          ${ownerMode && deletableIds.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${deletableIds.every(id => selIds.includes(id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('users', ${escapeHtml(JSON.stringify(deletableIds))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${deletableIds.length})</span></label>${selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('users', 'user')" class="px-3 py-1.5 rounded-xl btn-rose font-extrabold">Hapus Terpilih (${selIds.length})</button>` : ''}</div>` : ''}
           <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">
             ${appState.users.map(u => {
               const isSelf = cur && cur.id === u.id;
+              const checked = selIds.includes(u.id);
               return `
-                <div class="p-3.5 flex flex-wrap justify-between items-center gap-2">
-                  <div>
-                    <b class="text-sm text-slate-900">${escapeHtml(u.name)}</b> <span class="text-slate-500">(@${escapeHtml(u.username)})</span>
-                    ${isSelf ? '<span class="ml-1.5 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold">Sedang Login</span>' : ''}
-                    <div class="text-slate-500">${escapeHtml(u.position)} • <span class="font-bold text-indigo-600">${escapeHtml(u.role)}</span></div>
+                <div class="p-3.5 flex flex-wrap justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}">
+                  <div class="flex items-center gap-2.5">
+                    ${ownerMode && !isSelf ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('users', '${escapeJsAttr(u.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}
+                    <div>
+                      <b class="text-sm text-slate-900">${escapeHtml(u.name)}</b> <span class="text-slate-500">(@${escapeHtml(u.username)})</span>
+                      ${isSelf ? '<span class="ml-1.5 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold">Sedang Login</span>' : ''}
+                      <div class="text-slate-500">${escapeHtml(u.position)} • <span class="font-bold text-indigo-600">${escapeHtml(u.role)}</span></div>
+                    </div>
                   </div>
                   <div class="flex items-center gap-2">
                     <span class="text-slate-500 font-bold">Password:</span>
@@ -3125,9 +3339,22 @@
     }
 
     // Boot
-    renderAll(true);
-    if ((appState.settings?.googleSheetUrl || '').trim()) {
-      testGoogleSheetConnection();
+    function bootApp() {
+      try {
+        refreshStaticIcons();
+        renderAll(true);
+        if ((appState.settings?.googleSheetUrl || '').trim()) {
+          testGoogleSheetConnection();
+        }
+      } catch (err) {
+        console.error('Boot error:', err);
+        showToast('Gagal memuat aplikasi: ' + err.message, 'error');
+      }
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
     }
 
     // Silent Auto-Pull (aman dari race condition & tidak mengganggu input user)
