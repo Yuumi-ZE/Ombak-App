@@ -1020,6 +1020,15 @@
       sheetPushTimer = setTimeout(() => { pushStateToGoogleSheet(false); }, 250);
     }
 
+    function syncAction() {
+      lastLocalMutationAt = Date.now();
+      saveAppState(true);
+      if ((appState.settings?.googleSheetUrl || '').trim()) {
+        if (sheetPushTimer) clearTimeout(sheetPushTimer);
+        pushStateToGoogleSheet(true);
+      }
+    }
+
     async function pushStateToGoogleSheet(showMsg = false) {
       const url = (appState.settings?.googleSheetUrl || '').trim();
       if (!url) {
