@@ -776,6 +776,7 @@
     let isSyncingSheet = false;
     let pendingPushAfterSync = false;
     let lastSheetSyncTime = '';
+    let lastLocalMutationAt = 0;
     function createDefaultState() {
       const today = getSystemDateStr();
       return {
@@ -855,6 +856,7 @@
       if (!appState.deletedIds[collection].includes(key)) {
         appState.deletedIds[collection].push(key);
       }
+      lastLocalMutationAt = Date.now();
       saveAppState(true);
       if ((appState.settings?.googleSheetUrl || '').trim()) {
         if (sheetPushTimer) clearTimeout(sheetPushTimer);
@@ -920,6 +922,7 @@
     }
 
     function syncAction() {
+      lastLocalMutationAt = Date.now();
       saveAppState(true);
       if ((appState.settings?.googleSheetUrl || '').trim()) {
         if (sheetPushTimer) {
@@ -931,6 +934,7 @@
     }
 
     async function fastUpsertItem(collection, item) {
+      lastLocalMutationAt = Date.now();
       saveAppState(true);
       const url = (appState.settings?.googleSheetUrl || '').trim();
       if (!url || !collection || !item) return;
@@ -3114,6 +3118,7 @@
     async function silentPullFromGoogleSheet() {
       const url = (appState.settings?.googleSheetUrl || '').trim();
       if (!url || isSyncingSheet) return;
+      if (Date.now() - lastLocalMutationAt < 12000) return;
       const hasPendingDeletes = appState.deletedIds && Object.values(appState.deletedIds).some(arr => Array.isArray(arr) && arr.length > 0);
       if (hasPendingDeletes || sheetPushTimer) return;
       const activeTag = document.activeElement?.tagName;
@@ -3176,7 +3181,7 @@
       if (document.visibilityState === 'visible') {
         silentPullFromGoogleSheet();
       }
-    }, 5000);
+    }, 10000);
   </script>
 </body>
 </html>
