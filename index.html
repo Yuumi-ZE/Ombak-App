@@ -780,6 +780,17 @@
     // =========================================================================
     // 3. STATE DEFAULT, LOCALSTORAGE & GOOGLE SPREADSHEET SYNC
     // =========================================================================
+    window.addEventListener('error', function (e) {
+      console.error('Global JS Error:', e.message, e.filename, e.lineno);
+      const box = document.getElementById('toastContainer');
+      if (box) {
+        const div = document.createElement('div');
+        div.className = 'pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-bold bg-rose-600 text-white border-rose-500';
+        div.textContent = 'Error Aplikasi: ' + (e.message || 'Terjadi kesalahan script');
+        box.appendChild(div);
+      }
+    });
+
     let activeDetailEmpId = null;
     let editingCarpetOrderId = null;
     let editingCarpetWasherIds = [];
@@ -987,6 +998,16 @@
     let appState = loadAppState();
     sheetSyncStatus = 'local';
 
+    function normalizeUser(u) {
+      if (!u || typeof u !== 'object') return { id: 'usr-' + Date.now(), name: 'User', username: 'user', password: '123', role: 'KASIR', position: 'Kasir' };
+      return {
+        ...u,
+        username: String(u.username ?? '').trim(),
+        password: String(u.password ?? '123').trim(),
+        role: String(u.role ?? 'KASIR').trim().toUpperCase(),
+      };
+    }
+
     function loadAppState() {
       const def = createDefaultState();
       try {
@@ -1018,6 +1039,7 @@
           cart: parsed.cart && typeof parsed.cart === 'object' ? { ...def.cart, ...parsed.cart } : def.cart,
         };
       } catch (e) {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
         return def;
       }
     }
@@ -3004,7 +3026,7 @@
                   <button type="button" onclick="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.getsMealAllowance=!x.getsMealAllowance; syncAction(); renderAll(true);" class="px-3 py-1.5 rounded-xl font-extrabold ${e.getsMealAllowance ? 'bg-emerald-500 hover:bg-emerald-600 text-white border border-emerald-600' : 'bg-rose-500 hover:bg-rose-600 text-white border border-rose-600'}">Uang Makan</button>
                   <button type="button" onclick="markDeleted('employees','${escapeJsAttr(e.id)}'); appState.employees=appState.employees.filter(i=>i.id!=='${escapeJsAttr(e.id)}'); renderAll(true);" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>
                 </div>
-              </div>`).join('') || '<div class="p-6 text-center text-slate-400">Belum ada pegawai.</div>'}
+              </div>`}).join('') || '<div class="p-6 text-center text-slate-400">Belum ada pegawai.</div>'}
           </div>
         </div>`;
     }
