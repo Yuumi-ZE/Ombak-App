@@ -255,13 +255,13 @@
 
         <div class="flex items-center gap-2 shrink-0">
           <div class="inline-flex items-center gap-1 bg-white/75 p-1 rounded-xl border border-indigo-200/60 shadow-sm">
-            <button type="button" id="headerPushBtn" onclick="pushStateToGoogleSheet(true)" title="Push: Kirim perubahan lokal ke Google Spreadsheet" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white text-xs font-extrabold transition-colors">
+            <button type="button" id="headerPushBtn" onclick="pushStateToGoogleSheet(true)" title="Masukkan semua perubahan lokal ke Google Spreadsheet" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white text-xs font-extrabold transition-colors">
               <span id="headerPushIcon" data-icon="upload-cloud" data-icon-cls="w-3.5 h-3.5"></span>
-              <span id="headerPushText">Push</span>
+              <span id="headerPushText">Masukkan ke DB</span>
             </button>
-            <button type="button" id="headerPullBtn" onclick="testGoogleSheetConnection()" title="Pull: Tarik data terbaru dari Google Spreadsheet" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white text-xs font-extrabold transition-colors">
+            <button type="button" id="headerPullBtn" onclick="testGoogleSheetConnection()" title="Ambil data terbaru dari Google Spreadsheet" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white text-xs font-extrabold transition-colors">
               <span id="headerPullIcon" data-icon="download-cloud" data-icon-cls="w-3.5 h-3.5"></span>
-              <span id="headerPullText">Pull</span>
+              <span id="headerPullText">Ambil dari DB</span>
             </button>
           </div>
           <button type="button" id="headerSyncPillBtn" onclick="testGoogleSheetConnection()" title="Status Sinkronisasi Database" class="sync-pill hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700">
@@ -1160,19 +1160,19 @@
       if (pushIcon && pushText) {
         if (sheetSyncStatus === 'pushing') {
           pushIcon.innerHTML = icon('loader-2', 'w-3.5 h-3.5 animate-spin');
-          pushText.textContent = 'Push...';
+          pushText.textContent = 'Mengirim...';
         } else {
           pushIcon.innerHTML = icon('upload-cloud', 'w-3.5 h-3.5');
-          pushText.textContent = 'Push';
+          pushText.textContent = 'Masukkan ke DB';
         }
       }
       if (pullIcon && pullText) {
         if (sheetSyncStatus === 'pulling') {
           pullIcon.innerHTML = icon('loader-2', 'w-3.5 h-3.5 animate-spin');
-          pullText.textContent = 'Pull...';
+          pullText.textContent = 'Mengambil...';
         } else {
           pullIcon.innerHTML = icon('download-cloud', 'w-3.5 h-3.5');
-          pullText.textContent = 'Pull';
+          pullText.textContent = 'Ambil dari DB';
         }
       }
       if (!dot || !text) return;
@@ -1182,10 +1182,10 @@
         text.textContent = 'Mode Lokal';
       } else if (hasPendingLocalSync && sheetSyncStatus !== 'syncing' && sheetSyncStatus !== 'pushing' && sheetSyncStatus !== 'pulling') {
         dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
-        text.textContent = 'Belum Push';
+        text.textContent = 'Belum masuk ke database';
       } else if (sheetSyncStatus === 'syncing' || sheetSyncStatus === 'pushing' || sheetSyncStatus === 'pulling') {
         dot.className = 'w-2 h-2 rounded-full bg-sky-500 animate-pulse shrink-0';
-        text.textContent = sheetSyncStatus === 'pushing' ? 'Mengirim...' : sheetSyncStatus === 'pulling' ? 'Menarik...' : 'Sync...';
+        text.textContent = sheetSyncStatus === 'pushing' ? 'Mengirim...' : sheetSyncStatus === 'pulling' ? 'Mengambil...' : 'Sync...';
       } else if (sheetSyncStatus === 'success') {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
         text.textContent = 'Tersinkron';
@@ -1277,7 +1277,12 @@
             const localOnly = (appState.transactions || []).filter(t => !serverIds.has(String(t?.id || '').trim()));
             appState.transactions = filterOutPendingDeletes('transactions', [...localOnly, ...serverTrx]);
           }
-          if (Array.isArray(d.carQueue)) appState.carQueue = filterOutPendingDeletes('carQueue', d.carQueue);
+          if (Array.isArray(d.carQueue)) {
+            const serverQ = filterOutPendingDeletes('carQueue', d.carQueue);
+            const serverQIds = new Set(serverQ.map(q => String(q?.id || '').trim()));
+            const localOnlyQ = (appState.carQueue || []).filter(q => !serverQIds.has(String(q?.id || '').trim()));
+            appState.carQueue = filterOutPendingDeletes('carQueue', [...localOnlyQ, ...serverQ]);
+          }
           if (Array.isArray(d.carpetOrders)) appState.carpetOrders = filterOutPendingDeletes('carpetOrders', d.carpetOrders);
           if (Array.isArray(d.expenses)) appState.expenses = filterOutPendingDeletes('expenses', d.expenses);
           if (Array.isArray(d.mealLogs)) appState.mealLogs = filterOutPendingDeletes('mealLogs', d.mealLogs);
@@ -2218,16 +2223,14 @@
       closeModal('cartModal');
       appState.activePage = 'pos';
       appState.posSubView = 'CAR_QUEUE';
-      lastLocalMutationAt = Date.now();
-      saveAppState(true);
+      syncAction();
       renderAll(true);
-      fastUpsertItem('carQueue', savedOrder);
       if (isUpdate) {
         openQueueUpdatedModal(savedOrder);
-        showToast(`${savedOrder.id} diperbarui di Antrean Kendaraan!`);
+        showToast(`${savedOrder.id} diperbarui di Antrean Kendaraan (belum masuk ke database).`);
       } else {
         openCarQueueReceiptModal(savedOrder.id, true);
-        showToast(`${savedOrder.id} disimpan ke Antrean Kendaraan!`);
+        showToast(`${savedOrder.id} disimpan ke Antrean Kendaraan (belum masuk ke database).`);
       }
     }
     function openQueueUpdatedModal(ord) {
@@ -3112,7 +3115,7 @@
       const selIds = selectedBulkIds.employees || [];
       return `
         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-          <form onsubmit="const r=document.getElementById('newEmpRole').value; const newEmp={id:'emp-'+Date.now(),name:document.getElementById('newEmpName').value.trim(),roleType:r,role:r==='KASIR'?'Kasir':'Carwasher',fixedSalary:r==='KASIR'?1500000:0,getsMealAllowance:true}; appState.employees.push(newEmp); renderAll(true); fastUpsertItem('employees', newEmp); showToast('Pegawai ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <form onsubmit="const r=document.getElementById('newEmpRole').value; const newEmp={id:'emp-'+Date.now(),name:document.getElementById('newEmpName').value.trim(),roleType:r,role:r==='KASIR'?'Kasir':'Carwasher',fixedSalary:r==='KASIR'?1500000:0,getsMealAllowance:true}; appState.employees.push(newEmp); syncAction(); renderAll(true); showToast('Pegawai ditambahkan (belum masuk ke database)'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <input id="newEmpName" type="text" required placeholder="Nama pegawai baru" class="px-3 py-2 rounded-xl font-bold" />
             <select id="newEmpRole" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASHER">Carwasher (Fee 30%)</option><option value="KASIR">Kasir (Gaji Tetap)</option></select>
             <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah Pegawai</button>
@@ -3150,7 +3153,7 @@
       const selIds = selectedBulkIds.catalog || [];
       return `
         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-          <form onsubmit="const newItem={id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}; appState.catalog.push(newItem); renderAll(true); fastUpsertItem('catalog', newItem); showToast('Item ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <form onsubmit="const newItem={id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}; appState.catalog.push(newItem); syncAction(); renderAll(true); showToast('Item ditambahkan (belum masuk ke database)'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             <input id="newCatName" type="text" required placeholder="Nama layanan / menu" class="px-3 py-2 rounded-xl font-bold" />
             <select id="newCatType" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASH">Mobil</option><option value="MOTOR">Motor</option><option value="FnB">F&B</option><option value="LAINNYA">Lainnya</option></select>
             <input id="newCatPrice" type="number" min="0" step="1000" required placeholder="Harga" class="px-3 py-2 rounded-xl font-bold" />
@@ -3236,9 +3239,9 @@
       }
       const newUser = { id: 'usr-' + Date.now(), name, username, password, role, position: role === 'OWNER' ? 'Owner' : 'Kasir' };
       appState.users.push(newUser);
+      syncAction();
       renderAll(true);
-      fastUpsertItem('users', newUser);
-      showToast(`Akun @${username} berhasil ditambahkan!`);
+      showToast(`Akun @${username} berhasil ditambahkan (belum masuk ke database)!`);
     }
 
     function buildSettingsPage() {
@@ -3356,8 +3359,8 @@
               <input id="setSheetUrl" type="url" value="${escapeHtml(sheetUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
               <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="saveGoogleSheetUrl()" class="px-4 py-2 rounded-xl btn-emerald font-extrabold">Simpan URL</button>
-                <button type="button" onclick="pushStateToGoogleSheet(true)" class="px-4 py-2 rounded-xl brand-btn font-extrabold inline-flex items-center gap-1.5">${icon('upload-cloud','w-3.5 h-3.5')}<span>Push (Kirim ke DB)</span></button>
-                <button type="button" onclick="testGoogleSheetConnection()" class="px-4 py-2 rounded-xl bg-white border border-emerald-200 font-bold text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1.5">${icon('download-cloud','w-3.5 h-3.5')}<span>Pull (Tarik dari DB)</span></button>
+                <button type="button" onclick="pushStateToGoogleSheet(true)" class="px-4 py-2 rounded-xl brand-btn font-extrabold inline-flex items-center gap-1.5">${icon('upload-cloud','w-3.5 h-3.5')}<span>Masukkan ke DB</span></button>
+                <button type="button" onclick="testGoogleSheetConnection()" class="px-4 py-2 rounded-xl bg-white border border-emerald-200 font-bold text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1.5">${icon('download-cloud','w-3.5 h-3.5')}<span>Ambil dari DB</span></button>
               </div>
             </div>
           </div>
