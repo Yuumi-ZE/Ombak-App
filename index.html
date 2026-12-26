@@ -813,6 +813,8 @@
     let editingFinanceLog = { type: 'MEAL', id: null };
     let receiptModalCloseRedirect = null;
     let receiptModalPrintLabel = 'struk thermal 58mm';
+    let thermalBluetoothDevice = null;
+    let thermalBluetoothCharacteristic = null;
     let sheetSyncStatus = 'local';
     let sheetPushTimer = null;
     let isSyncingSheet = false;
@@ -2187,110 +2189,110 @@
       if (i >= 0) it.washerIds.splice(i, 1); else it.washerIds.push(empId);
       renderCartModalBody();
     }
-    function saveCartToCarQueue() {
-      if (!appState.cart.items.length) return showToast('Keranjang kosong!', 'error');
-      for (const it of appState.cart.items) {
-        if ((Number(it.price) || 0) <= 0) return showToast(`Harga "${it.name}" harus lebih dari 0!`, 'error');
-      }
-      const dateIn = getSystemDateStr();
-      const existingId = appState.cart.editingCarQueueId;
-      let savedOrder;
-      let isUpdate = false;
-      if (existingId) {
-        savedOrder = (appState.carQueue || []).find(o => o.id === existingId);
-      }
-      if (savedOrder) {
-        isUpdate = true;
-        savedOrder.customer = appState.cart.customer.trim() || 'Pelanggan Umum';
-        savedOrder.carBrand = appState.cart.carBrand.trim();
-        savedOrder.plateNumber = formatPlateLabel(appState.cart.plateNumber.trim().toUpperCase());
-        savedOrder.paymentMethod = appState.cart.paymentMethod;
-        savedOrder.items = appState.cart.items.map(i => ({ ...i, washerIds: [...(i.washerIds || [])] }));
-      } else {
-        appState.carQueue = appState.carQueue || [];
-        const id = generateSeqId(appState.carQueue, 'ANT', dateIn);
-        savedOrder = {
-          id, dateIn, timeIn: getSystemTimeStr(),
-          customer: appState.cart.customer.trim() || 'Pelanggan Umum',
-          carBrand: appState.cart.carBrand.trim(),
-          plateNumber: formatPlateLabel(appState.cart.plateNumber.trim().toUpperCase()),
-          paymentMethod: appState.cart.paymentMethod,
-          items: appState.cart.items.map(i => ({ ...i, washerIds: [...(i.washerIds || [])] })),
-        };
-        appState.carQueue.unshift(savedOrder);
-      }
-      appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
-      closeModal('cartModal');
-      appState.activePage = 'pos';
-      appState.posSubView = 'CAR_QUEUE';
-      syncAction();
-      renderAll(true);
-      if (isUpdate) {
-        openQueueUpdatedModal(savedOrder);
-        showToast(`${savedOrder.id} diperbarui di Antrean Kendaraan (belum masuk ke database).`);
-      } else {
-        openCarQueueReceiptModal(savedOrder.id, true);
-        showToast(`${savedOrder.id} disimpan ke Antrean Kendaraan (belum masuk ke database).`);
-      }
-    }
-    function openQueueUpdatedModal(ord) {
-      const vehicleLabel = String(ord.carBrand || '').trim() || 'Kendaraan';
-      const el = document.getElementById('queueUpdatedModalText');
-      if (el) {
-        el.innerHTML = `Antrean <b>${escapeHtml(ord.id)}</b> (${escapeHtml(vehicleLabel)} • ${escapeHtml(ord.customer)}) berhasil disimpan kembali ke <b>Antrean Kendaraan</b>.`;
-      }
-      openModal('queueUpdatedModal');
-      refreshStaticIcons();
-    }
-    function closeQueueUpdatedModal() {
-      closeModal('queueUpdatedModal');
-      appState.activePage = 'pos';
-      appState.posSubView = 'CAR_QUEUE';
-      renderAll();
-    }
-    function completeCheckout() {
-      const total = getCartTotal();
-      if (!appState.cart.items.length) return showToast('Keranjang kosong!', 'error');
-      for (const it of appState.cart.items) {
-        if (isWashServiceCategory(it.category) && !it.washerIds.length) return showToast(`Pilih minimal 1 carwasher untuk "${it.name}" sebelum Checkout!`, 'error');
-        if (it.price <= 0) return showToast(`Harga "${it.name}" harus lebih dari 0!`, 'error');
-      }
-      const method = appState.cart.paymentMethod;
-      const received = method === 'Cash' ? (Number(appState.cart.cashReceived) || 0) : total;
-      if (method === 'Cash' && received < total) return showToast('Nominal tunai kurang dari total tagihan!', 'error');
-      const date = getSystemDateStr();
-      const trxId = generateSeqId(appState.transactions, 'TRX', date);
-      const trx = {
-        id: trxId, date, time: getSystemTimeStr(),
-        customer: appState.cart.customer.trim() || 'Pelanggan Umum',
-        carBrand: appState.cart.carBrand.trim(),
-        plateNumber: formatPlateLabel(appState.cart.plateNumber.trim().toUpperCase()),
-        paymentMethod: method, cashReceived: received, cashChange: Math.max(0, received - total),
-        items: appState.cart.items.map(i => ({ ...i, washerIds: [...i.washerIds] }))
-      };
-      appState.transactions.unshift(trx);
-      if (appState.cart.editingCarQueueId) {
-        const oldQueueId = appState.cart.editingCarQueueId;
-        if (!appState.deletedIds || typeof appState.deletedIds !== 'object') appState.deletedIds = {};
-        if (!Array.isArray(appState.deletedIds.carQueue)) appState.deletedIds.carQueue = [];
-        if (!appState.deletedIds.carQueue.includes(String(oldQueueId))) appState.deletedIds.carQueue.push(String(oldQueueId));
-        appState.carQueue = (appState.carQueue || []).filter(o => o.id !== oldQueueId);
-      }
-      trx.items.forEach(it => {
-        if (it.carpetOrderId) {
-          const ord = appState.carpetOrders.find(o => o.id === it.carpetOrderId);
-          if (ord) { ord.status = 'LUNAS'; ord.paidTrxId = trxId; }
+    async function handleReceiptPrintClick() {
+      const printer = appState.settings?.printer || { connection: 'BROWSER', paperSize: '58mm', copies: 1 };
+      const conn = printer.connection || 'BROWSER';
+      const copies = Math.min(5, Math.max(1, Number(printer.copies) || 1));
+
+      if (conn === 'BLUETOOTH' && thermalBluetoothCharacteristic) {
+        try {
+          await printTextToBluetoothThermal(getPlainReceiptText(), copies);
+          showToast('Struk berhasil dikirim ke printer thermal Bluetooth!');
+          return;
+        } catch (err) {
+          showToast('Gagal kirim ke Bluetooth, beralih ke Print Browser: ' + err.message, 'warning');
         }
-      });
-      appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
-      closeModal('cartModal');
-      renderAll(true);
-      syncAction();
-      openReceiptModal(trxId, true);
-      showToast(`Checkout selesai! Transaksi ${trxId} sedang disimpan ke database.`);
+      }
+
+      printReceiptViaBrowser(printer.paperSize || appState.settings?.receipt?.paperSize || '58mm', copies);
     }
-    function handleReceiptPrintClick() {
-      showToast(`Simulasi cetak ${receiptModalPrintLabel} berhasil!`);
+
+    function getPlainReceiptText() {
+      const area = document.getElementById('receiptPrintArea');
+      if (!area) return '';
+      return String(area.innerText || area.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    async function printTextToBluetoothThermal(text, copies = 1) {
+      if (!thermalBluetoothCharacteristic) throw new Error('Printer Bluetooth belum terhubung.');
+      const encoder = new TextEncoder();
+      const initCmd = new Uint8Array([0x1B, 0x40]); // ESC @ Reset
+      const feedCmd = new Uint8Array([0x0A, 0x0A, 0x0A]);
+      for (let i = 0; i < copies; i++) {
+        await thermalBluetoothCharacteristic.writeValue(initCmd);
+        const bytes = encoder.encode(text + '\n');
+        const chunkSize = 100;
+        for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+          const chunk = bytes.slice(offset, offset + chunkSize);
+          await thermalBluetoothCharacteristic.writeValue(chunk);
+        }
+        await thermalBluetoothCharacteristic.writeValue(feedCmd);
+      }
+    }
+
+    function printReceiptViaBrowser(paperSize = '58mm', copies = 1) {
+      const area = document.getElementById('receiptPrintArea');
+      if (!area) return showToast('Area struk tidak ditemukan.', 'error');
+      const widthMm = paperSize === '80mm' ? '80mm' : '58mm';
+      const contentHtml = Array.from({ length: copies }).map((_, idx) => `
+        <div class="receipt-copy" ${idx > 0 ? 'style="page-break-before: always; margin-top: 8px;"' : ''}>
+          ${area.innerHTML}
+        </div>
+      `).join('');
+
+      const win = window.open('', '_blank', 'width=380,height=600');
+      if (!win) {
+        window.print();
+        return;
+      }
+      win.document.open();
+      win.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cetak Struk</title>
+  <style>
+    @page { size: ${widthMm} auto; margin: 0; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 4mm;
+      width: ${widthMm};
+      font-family: 'Courier New', Courier, monospace;
+      font-size: ${paperSize === '80mm' ? '12px' : '11px'};
+      line-height: 1.35;
+      color: #000;
+      background: #fff;
+    }
+    .text-center { text-align: center; }
+    .font-bold { font-weight: 700; }
+    .text-sm { font-size: ${paperSize === '80mm' ? '14px' : '12px'}; }
+    .flex { display: flex; }
+    .justify-between { justify-content: space-between; }
+    .gap-2 { gap: 8px; }
+    .space-y-0\\.5 > * + * { margin-top: 2px; }
+    .space-y-1 > * + * { margin-top: 4px; }
+    .pb-2 { padding-bottom: 6px; }
+    .pt-2 { padding-top: 6px; }
+    .border-b { border-bottom: 1px dashed #000; }
+    .border-t { border-top: 1px dashed #000; }
+  </style>
+</head>
+<body>
+  ${contentHtml}
+  <script>
+    window.onload = function() {
+      setTimeout(function() {
+        window.focus();
+        window.print();
+        setTimeout(function() { window.close(); }, 300);
+      }, 150);
+    };
+  <\/script>
+</body>
+</html>`);
+      win.document.close();
+      showToast(`Jendela cetak ${paperSize} dibuka (${copies} salinan).`);
     }
     function handleReceiptModalClose() {
       const target = receiptModalCloseRedirect;
@@ -3348,7 +3350,16 @@
               <div class="flex flex-wrap gap-2">
                 <button type="submit" class="flex-1 py-2.5 rounded-xl brand-btn font-extrabold">Simpan Printer</button>
                 <button type="button" onclick="testPrinterConnection()" class="px-4 py-2.5 rounded-xl btn-emerald font-extrabold flex items-center gap-1.5">${icon('check-circle-2','w-3.5 h-3.5')}<span>Tes Koneksi</span></button>
-                <button type="button" onclick="showToast('Tes cetak ke printer thermal ('+document.getElementById('setPrnPaper').value+' / '+document.getElementById('setPrnConn').value+') berhasil!');" class="px-4 py-2.5 rounded-xl bg-white border border-indigo-200 text-indigo-700 font-extrabold hover:bg-indigo-50 flex items-center gap-1.5">${icon('printer','w-3.5 h-3.5')}<span>Tes Cetak</span></button>
+                <button type="button" onclick="testPrintThermalSample()" class="px-4 py-2.5 rounded-xl bg-white border border-indigo-200 text-indigo-700 font-extrabold hover:bg-indigo-50 flex items-center gap-1.5">${icon('printer','w-3.5 h-3.5')}<span>Tes Cetak</span></button>
+              </div>
+              <div id="printerTroubleshootBox" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1.5 leading-relaxed">
+                <div class="font-extrabold">Petunjuk Jika Gagal Terhubung:</div>
+                <ul class="list-disc pl-4 space-y-1">
+                  <li>Pastikan printer thermal dalam keadaan <b>ON</b> dan kertas sudah terpasang.</li>
+                  <li>Untuk <b>Bluetooth Thermal</b>: aktifkan Bluetooth di perangkat, gunakan browser <b>Google Chrome / Edge</b> di HTTPS atau localhost, lalu pasangkan (<i>pair</i>) printer terlebih dahulu di pengaturan Bluetooth HP/Laptop.</li>
+                  <li>Untuk <b>USB / Kabel</b>: pastikan driver printer thermal sudah terinstal di Windows/Mac.</li>
+                  <li>Jika Bluetooth tetap ditolak browser, ubah pilihan ke <b>Print Browser (Standar)</b> lalu pilih nama printer thermal Anda di dialog cetak sistem.</li>
+                </ul>
               </div>
             </form>
           </div>
@@ -3397,96 +3408,109 @@
     async function testPrinterConnection() {
       const conn = document.getElementById('setPrnConn')?.value || 'BROWSER';
       const badge = document.getElementById('prnConnStatusBadge');
+      const helpBox = document.getElementById('printerTroubleshootBox');
       const setBadge = (ok, text) => {
         if (!badge) return;
         badge.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`;
         badge.textContent = text;
       };
+      if (helpBox) helpBox.classList.add('hidden');
+
       if (conn === 'BROWSER') {
         appState.settings.printer = { ...(appState.settings.printer || {}), connected: true };
         setBadge(true, '● Terhubung');
         saveAppState(true);
-        showToast('Mode Print Browser siap digunakan!');
+        showToast('Mode Print Browser siap digunakan untuk mencetak ke printer thermal!');
         return;
       }
-      showToast('Mode simulasi printer aktif.', 'warning');
-    }
 
-    function saveAppBrandingSettings(e) {
-      e.preventDefault();
-      appState.settings.appBranding = {
-        appName: document.getElementById('setAppName').value.trim() || 'Ombak POS',
-        appSubtitle: document.getElementById('setAppSubtitle').value.trim() || 'Carwash & Coffee',
-      };
-      appState.settings.standardDailyMeal = Math.max(0, Number(document.getElementById('setStdMeal').value) || 0);
-      appState.settings.washerFeePercent = Math.min(100, Math.max(1, Number(document.getElementById('setFeePct').value) || 30));
-      syncAction();
-      renderAll(true);
-      showToast('Identitas aplikasi & pengaturan gaji disimpan!');
-    }
-
-    function saveReceiptSettings(e) {
-      e.preventDefault();
-      const paperSize = document.getElementById('setRcptPaper').value || '58mm';
-      appState.settings.receipt = {
-        storeName: document.getElementById('setRcptStore').value.trim() || 'Ombak POS & Carwash',
-        address: document.getElementById('setRcptAddr').value.trim(),
-        phone: document.getElementById('setRcptPhone').value.trim(),
-        footer: document.getElementById('setRcptFooter').value.trim(),
-        paperSize,
-      };
-      if (appState.settings.printer) appState.settings.printer.paperSize = paperSize;
-      syncAction();
-      renderAll(true);
-      showToast('Profil toko & pengaturan struk disimpan!');
-    }
-
-    function downloadBackupJson() {
-      const dataStr = JSON.stringify(appState, null, 2);
-      const blob = new Blob([dataStr], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `ombak-pos-backup-${getSystemDateStr()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      showToast('File backup JSON berhasil diunduh!');
-    }
-
-    function handleRestoreBackupJson(e) {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(String(reader.result || '{}'));
-          if (!parsed || !Array.isArray(parsed.transactions) || !Array.isArray(parsed.employees)) {
-            return showToast('Format file backup JSON tidak valid!', 'error');
-          }
-          const uid = appState.currentUserId;
-          appState = { ...createDefaultState(), ...parsed, currentUserId: uid };
-          syncAction();
-          renderAll(true);
-          showToast('Data berhasil dipulihkan dari file backup!');
-        } catch (err) {
-          showToast('Gagal membaca file JSON!', 'error');
+      if (conn === 'BLUETOOTH') {
+        if (!navigator.bluetooth) {
+          appState.settings.printer = { ...(appState.settings.printer || {}), connected: false };
+          setBadge(false, '○ Gagal');
+          if (helpBox) helpBox.classList.remove('hidden');
+          saveAppState(true);
+          return showToast('Browser ini tidak mendukung Web Bluetooth. Gunakan Chrome/Edge atau Print Browser.', 'error');
         }
-      };
-      reader.readAsText(file);
+        try {
+          const device = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb']
+          });
+          const server = await device.gatt.connect();
+          const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
+          const chars = await service.getCharacteristics();
+          const writable = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+          if (!writable) throw new Error('Karakteristik tulis ESC/POS tidak ditemukan.');
+          thermalBluetoothDevice = device;
+          thermalBluetoothCharacteristic = writable;
+          appState.settings.printer = { ...(appState.settings.printer || {}), connected: true };
+          setBadge(true, `● ${device.name || 'Bluetooth'}`);
+          saveAppState(true);
+          showToast(`Berhasil terhubung ke printer ${device.name || 'Bluetooth'}!`);
+        } catch (err) {
+          appState.settings.printer = { ...(appState.settings.printer || {}), connected: false };
+          setBadge(false, '○ Gagal Terhubung');
+          if (helpBox) helpBox.classList.remove('hidden');
+          saveAppState(true);
+          showToast('Gagal terhubung ke Bluetooth: ' + (err.message || 'Dibatalkan'), 'error');
+        }
+        return;
+      }
+
+      // USB / Kabel: gunakan Print Browser melalui driver OS
+      appState.settings.printer = { ...(appState.settings.printer || {}), connected: true };
+      setBadge(true, '● Siap via Driver');
+      if (helpBox) helpBox.classList.remove('hidden');
+      saveAppState(true);
+      showToast('Mode USB siap. Pilih printer thermal Anda pada dialog cetak saat Tes Cetak.');
     }
 
-    // Boot
-    function bootApp() {
-      try {
-        refreshStaticIcons();
-        renderAll(true);
-      } catch (err) {
-        console.error('Boot error:', err);
-        showToast('Gagal memuat aplikasi: ' + err.message, 'error');
+    async function testPrintThermalSample() {
+      const paperSize = document.getElementById('setPrnPaper')?.value || '58mm';
+      const conn = document.getElementById('setPrnConn')?.value || 'BROWSER';
+      const sampleText = [
+        appState.settings?.receipt?.storeName || 'Ombak POS & Carwash',
+        '--- TES CETAK PRINTER ---',
+        `Kertas : ${paperSize}`,
+        `Koneksi: ${conn}`,
+        `Waktu  : ${getSystemDateStr()} ${getSystemTimeStr()}`,
+        '-------------------------',
+        'Printer Thermal OK!'
+      ].join('\n');
+
+      if (conn === 'BLUETOOTH' && thermalBluetoothCharacteristic) {
+        try {
+          await printTextToBluetoothThermal(sampleText, 1);
+          showToast('Tes cetak berhasil dikirim ke printer Bluetooth!');
+          return;
+        } catch (err) {
+          const helpBox = document.getElementById('printerTroubleshootBox');
+          if (helpBox) helpBox.classList.remove('hidden');
+          showToast('Gagal tes cetak Bluetooth: ' + err.message, 'error');
+          return;
+        }
+      }
+
+      const prevArea = document.getElementById('receiptPrintArea');
+      const oldHtml = prevArea ? prevArea.innerHTML : '';
+      if (prevArea) {
+        prevArea.innerHTML = `<div class="text-center font-bold">${escapeHtml(appState.settings?.receipt?.storeName || 'Ombak POS & Carwash')}</div><div class="text-center border-b pb-2">--- TES CETAK PRINTER ---</div><div class="pt-2">Kertas: ${escapeHtml(paperSize)}</div><div>Koneksi: ${escapeHtml(conn)}</div><div>Waktu: ${escapeHtml(getSystemDateStr())} ${escapeHtml(getSystemTimeStr())}</div><div class="text-center pt-2 border-t font-bold">Printer Thermal OK!</div>`;
+        printReceiptViaBrowser(paperSize, 1);
+        prevArea.innerHTML = oldHtml;
       }
     }
+
+    function bootApp() {
+      try {
+        renderAll(true);
+      } catch (err) {
+        console.error('bootApp error:', err);
+      }
+      updateHeaderSyncBadge('local');
+      refreshStaticIcons();
+    }
+
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', bootApp);
     } else {
