@@ -682,7 +682,7 @@
     // 2. UTILITAS FORMAT, TANGGAL, KEAMANAN & MODAL
     // =========================================================================
     const STORAGE_KEY = 'ombak_pos_state_v1';
-    const DEFAULT_GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxbdai1DXtgUaexL764PeTd2JMUVg7mF8WtJ0YspLVtv-q1TXjMsH14cpZe5Ha8uJrs/exec';
+    const DEFAULT_GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyNpBaYJQrsO5VfkJlKBGLSk0MRVxM4dERV0W-3yJvV8Tc_RFeY2bG5upr5RioVU0Kq/exec';
 
     function formatRupiah(n) {
       const num = Math.round(Number(n) || 0);
@@ -1185,12 +1185,24 @@
               ? JSON.parse(JSON.stringify(appState.deletedIds))
               : (Array.isArray(appState.deletedIds.carQueue) ? { carQueue: [...appState.deletedIds.carQueue] } : {}))
           : {};
+        const cleanStatePayload = {
+          users: Array.isArray(appState.users) ? appState.users : [],
+          employees: Array.isArray(appState.employees) ? appState.employees : [],
+          catalog: Array.isArray(appState.catalog) ? appState.catalog : [],
+          transactions: Array.isArray(appState.transactions) ? appState.transactions : [],
+          carQueue: Array.isArray(appState.carQueue) ? appState.carQueue : [],
+          carpetOrders: Array.isArray(appState.carpetOrders) ? appState.carpetOrders : [],
+          expenses: Array.isArray(appState.expenses) ? appState.expenses : [],
+          mealLogs: Array.isArray(appState.mealLogs) ? appState.mealLogs : [],
+          kasbonLogs: Array.isArray(appState.kasbonLogs) ? appState.kasbonLogs : [],
+          settings: appState.settings || {},
+        };
         const res = await fetch(url, {
           method: 'POST',
           redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
-            state: appState,
+            state: cleanStatePayload,
             deletedIds: pendingDeletes,
             actorRole: isOwner() ? 'OWNER' : 'KASIR',
           }),
