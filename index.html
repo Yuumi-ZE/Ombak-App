@@ -1177,9 +1177,6 @@
       }
       if (!dot || !text) return;
       const hasUrl = Boolean((appState.settings?.googleSheetUrl || '').trim());
-      if (sheetSyncStatus === 'success') {
-        lastSheetSyncTime = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      }
       if (!hasUrl && sheetSyncStatus === 'local') {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
         text.textContent = 'Mode Lokal';
@@ -1191,7 +1188,7 @@
         text.textContent = sheetSyncStatus === 'pushing' ? 'Mengirim...' : sheetSyncStatus === 'pulling' ? 'Menarik...' : 'Sync...';
       } else if (sheetSyncStatus === 'success') {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
-        text.textContent = lastSheetSyncTime ? `Sync • ${lastSheetSyncTime}` : 'Tersinkron';
+        text.textContent = 'Tersinkron';
       } else if (sheetSyncStatus === 'error') {
         dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
         text.textContent = 'Gagal Sync';
@@ -1224,10 +1221,6 @@
       lastLocalMutationAt = Date.now();
       saveAppState(true);
       updateHeaderSyncBadge('local');
-      if ((appState.settings?.googleSheetUrl || '').trim()) {
-        if (sheetPushTimer) clearTimeout(sheetPushTimer);
-        pushStateToGoogleSheet(true);
-      }
     }
 
     async function pushStateToGoogleSheet(showMsg = false) {
@@ -3486,9 +3479,6 @@
       try {
         refreshStaticIcons();
         renderAll(true);
-        if ((appState.settings?.googleSheetUrl || '').trim()) {
-          testGoogleSheetConnection();
-        }
       } catch (err) {
         console.error('Boot error:', err);
         showToast('Gagal memuat aplikasi: ' + err.message, 'error');
@@ -3499,77 +3489,6 @@
     } else {
       bootApp();
     }
-
-    // Silent Auto-Pull (aman dari race condition & tidak mengganggu input user)
-    let lastAutoPullAt = Date.now();
-    async function silentPullFromGoogleSheet() {
-      const url = (appState.settings?.googleSheetUrl || '').trim();
-      if (!url || isSyncingSheet || sheetSyncStatus === 'error') return;
-      if (hasPendingLocalSync) return;
-      if (Date.now() - lastLocalMutationAt < 15000) return;
-      const hasPendingDeletes = appState.deletedIds && Object.values(appState.deletedIds).some(arr => Array.isArray(arr) && arr.length > 0);
-      if (hasPendingDeletes || sheetPushTimer) return;
-      const activeTag = document.activeElement?.tagName;
-      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
-
-      lastAutoPullAt = Date.now();
-      isSyncingSheet = true;
-      try {
-        const sep = url.includes('?') ? '&' : '?';
-        const res = await fetch(`${url}${sep}action=pull&_t=${Date.now()}`, { cache: 'no-store' });
-        const json = await readSheetJson(res);
-        if (!json || json.ok === false || !json.data || typeof json.data !== 'object') return;
-        const d = json.data;
-        let changed = false;
-        const applyIfChanged = (key, nextVal) => {
-          if (!Array.isArray(nextVal)) return;
-          const cleaned = filterOutPendingDeletes(key, nextVal);
-          if (JSON.stringify(appState[key]) !== JSON.stringify(cleaned)) {
-            appState[key] = cleaned;
-            changed = true;
-          }
-        };
-        if (Array.isArray(d.users) && d.users.length > 0) applyIfChanged('users', d.users.map(normalizeUser));
-        applyIfChanged('employees', d.employees);
-        applyIfChanged('catalog', d.catalog);
-        applyIfChanged('transactions', d.transactions);
-        applyIfChanged('carQueue', d.carQueue);
-        applyIfChanged('carpetOrders', d.carpetOrders);
-        applyIfChanged('expenses', d.expenses);
-        applyIfChanged('mealLogs', d.mealLogs);
-        applyIfChanged('kasbonLogs', d.kasbonLogs);
-
-        if (changed) {
-          saveAppState(true);
-          renderAll(true);
-          const cartModal = document.getElementById('cartModal');
-          if (cartModal && !cartModal.classList.contains('hidden')) {
-            renderCartModalBody();
-          }
-          showToast('Data terbaru diterima dari Google Spreadsheet');
-        }
-        updateHeaderSyncBadge('success');
-      } catch (e) {
-      } finally {
-        isSyncingSheet = false;
-        if (pendingPushAfterSync) {
-          pendingPushAfterSync = false;
-          pushStateToGoogleSheet(false);
-        }
-      }
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible') return;
-      if (Date.now() - lastAutoPullAt < 4000) return;
-      silentPullFromGoogleSheet();
-    });
-
-    setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        silentPullFromGoogleSheet();
-      }
-    }, 6000);
   </script>
 </body>
 </html>
