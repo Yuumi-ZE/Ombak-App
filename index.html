@@ -2411,6 +2411,7 @@
                 <button type="button" onclick="saveGoogleSheetUrl()" class="px-3.5 py-2 rounded-xl brand-btn font-extrabold">Simpan URL</button>
                 <button type="button" onclick="pushStateToGoogleSheet(true)" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-extrabold">Masukkan ke DB</button>
                 <button type="button" onclick="testGoogleSheetConnection()" class="px-3.5 py-2 rounded-xl btn-emerald font-extrabold">Ambil dari DB</button>
+                <button type="button" onclick="pushVehicleTypesToDb()" class="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 font-extrabold">Masukkan Kendaraan ke DB (${(appState.vehicleTypes || DEFAULT_VEHICLE_TYPES).length})</button>
               </div>
             </div>
 
@@ -2476,6 +2477,18 @@
         appState.vehicleTypes.push(clean);
         renderVehicleDatalist();
       }
+    }
+
+    async function pushVehicleTypesToDb() {
+      if (!Array.isArray(appState.vehicleTypes) || appState.vehicleTypes.length === 0) {
+        appState.vehicleTypes = [...DEFAULT_VEHICLE_TYPES];
+      } else {
+        appState.vehicleTypes = Array.from(new Set([...DEFAULT_VEHICLE_TYPES, ...appState.vehicleTypes]));
+      }
+      renderVehicleDatalist();
+      saveAppState(true);
+      await pushStateToGoogleSheet(true);
+      showToast(`Daftar ${appState.vehicleTypes.length} kendaraan berhasil dikirim ke DB Spreadsheet!`);
     }
 
     function bootApp() {
