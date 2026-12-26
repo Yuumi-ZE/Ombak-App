@@ -1212,6 +1212,10 @@ const { error } = await supabaseClient
 .from('pos_state')
 .upsert({ id: SUPABASE_ROW_ID, data: payload, updated_at: new Date().toISOString() }, { onConflict: 'id' });
 if (error) throw error;
+
+// Sinkronisasi juga ke masing-masing tabel terpisah di Supabase
+syncSplitTablesToSupabase(payload).catch(err => console.warn('Sync tabel terpisah:', err?.message || err));
+
 updateHeaderSyncBadge('success');
 if (showMsg) showToast('Data tersimpan ke Supabase Realtime!');
 } catch (err) {
@@ -1225,6 +1229,79 @@ pendingPushAfterSync = false;
 pushStateToSupabase(false);
 }
 }
+}
+
+async function syncSplitTablesToSupabase(payload) {
+if (!supabaseClient || !payload) return;
+const now = new Date().toISOString();
+const tasks = [];
+
+tasks.push(
+supabaseClient.from('pos_settings').upsert({ id: SUPABASE_ROW_ID, data: payload.settings || {}, updated_at: now }, { onConflict: 'id' })
+);
+
+if (Array.isArray(payload.users) && payload.users.length) {
+tasks.push(supabaseClient.from('pos_users').upsert(
+payload.users.map(u => ({ id: String(u.id), name: u.name || '', username: u.username || '', password: u.password || '123', role: u.role || 'KASIR', position: u.position || 'Kasir', updated_at: now })),
+{ onConflict: 'id' }
+));
+}
+if (Array.isArray(payload.employees) && payload.employees.length) {
+tasks.push(supabaseClient.from('pos_employees').upsert(
+payload.employees.map(e => ({ id: String(e.id), name: e.name || '', role_type: e.roleType || 'CARWASHER', role: e.role || 'Carwasher', fixed_salary: Number(e.fixedSalary) || 0, gets_meal_allowance: Boolean(e.getsMealAllowance), updated_at: now })),
+{ onConflict: 'id' }
+));
+}
+if (Array.isArray(payload.catalog) && payload.catalog.length) {
+tasks.push(supabaseClient.from('pos_catalog').upsert(
+payload.catalog.map(c => ({ id: String(c.id), name: c.name || '', category: c.category || 'CARWASH', price: Number(c.price) || 0, allow_custom_price: Boolean(c.allowCustomPrice), updated_at: now })),
+{ onConflict: 'id' }
+));
+}
+if (Array.isArray(payload.vehicles) && payload.vehicles.length) {
+tasks.push(supabaseClient.from('pos_vehicles').upsert(
+payload.vehicles.map((name, i) => ({ id: 'veh-' + (i + 1), name: String(name).trim(), vehicle_type: 'MOBIL', updated_at: now })),
+{ onConflict: 'name' }
+));
+}
+if (Array.isArray(payload.carQueue) && payload.carQueue.length) {
+tasks.push(supabaseClient.from('pos_car_queue').upsert(
+payload.carQueue.map(q => ({ id: String(q.id), date_in: q.dateIn || '', time_in: q.timeIn || '', customer: q.customer || '', car_brand: q.carBrand || '', plate_number: q.plateNumber || 'Umum', payment_method: q.paymentMethod || 'Cash', items: q.items || [], updated_at: now })),
+{ onConflict: 'id' }
+));
+}
+if (Array.isArray(payload.carpetOrders) && payload.carpetOrders.length) {
+tasks.push(supabaseClient.from('pos_carpet_orders').upsert(
+payload.carpetOrders.map(o => ({ id: String(o.id), date_in: o.dateIn || '', time_in: o.timeIn || '', customer: o.customer || '', phone: o.phone || '', carpet_type: o.carpetType || '', carpet_size: o.carpetSize || '', price: Number(o.price) || 0, washer_ids: o.washerIds || [], status: o.status || 'DICUCI', paid_trx_id: o.paidTrxId || null, updated_at: now })),
+{ onConflict: 'id' }
+));
+}
+if (Array.isArray(payload.transactions) && payload.transactions.length) {
+tasks.push(supabaseClient.from('pos_transactions').upsert(
+payload.transactions.map(t => ({ id: String(t.id), date: t.date || '', time: t.time || '', customer: t.customer || '', car_brand: t.carBrand || '', plate_number: t.plateNumber || 'Umum', payment_method: t.paymentMethod || 'Cash', cash_received: Number(t.cashReceived) || 0, cash_change: Number(t.cashChange) || 0, items: t.items || [], updated_at: now })),
+{ onConflict: 'id' }
+));
+}
+if (Array.isArray(payload.expenses) && payload.expenses.length) {
+tasks.push(supabaseClient.from('pos_expenses').upsert(
+payload.expenses.map(ex => ({ id: String(ex.id), date: ex.date || '', title: ex.title || '', category: ex.category || 'Operasional', amount: Number(ex.amount) || 0, updated_at: now })),
+{ onConflict: 'id' }
+));
+}
+if (Array.isArray(payload.mealLogs) && payload.mealLogs.length) {
+tasks.push(supabaseClient.from('pos_meal_logs').upsert(
+payload.mealLogs.map(m => ({ id: String(m.id), date: m.date || '', employee_id: String(m.employeeId || ''), amount_taken: Number(m.amountTaken) || 0, updated_at: now })),
+{ onConflict: 'id' }
+));
+}
+if (Array.isArray(payload.kasbonLogs) && payload.kasbonLogs.length) {
+tasks.push(supabaseClient.from('pos_kasbon_logs').upsert(
+payload.kasbonLogs.map(k => ({ id: String(k.id), date: k.date || '', employee_id: String(k.employeeId || ''), amount: Number(k.amount) || 0, updated_at: now })),
+{ onConflict: 'id' }
+));
+}
+
+await Promise.allSettled(tasks);
 }
 
 async function initSupabaseAndPull(showMsg = false) {
