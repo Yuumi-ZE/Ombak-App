@@ -697,6 +697,28 @@
     const STORAGE_KEY = 'ombak_pos_state_v1';
     const DEFAULT_GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbyNpBaYJQrsO5VfkJlKBGLSk0MRVxM4dERV0W-3yJvV8Tc_RFeY2bG5upr5RioVU0Kq/exec';
 
+    // Database nama kendaraan mobil & motor di Indonesia (tanpa merek)
+    const DEFAULT_VEHICLE_TYPES = [
+      // Mobil
+      'Avanza', 'Xenia', 'Innova', 'Innova Reborn', 'Innova Zenix', 'Fortuner',
+      'Pajero Sport', 'Rush', 'Terios', 'Xpander', 'Xpander Cross', 'Ertiga',
+      'XL7', 'Stargazer', 'Brio', 'Jazz', 'City', 'Civic', 'HR-V', 'BR-V',
+      'CR-V', 'WR-V', 'Calya', 'Sigra', 'Agya', 'Ayla', 'Raize', 'Rocky',
+      'Yaris', 'Vios', 'Camry', 'Alphard', 'Vellfire', 'Hiace', 'Gran Max',
+      'Luxio', 'Livina', 'Juke', 'X-Trail', 'Serena', 'Terra', 'Creta',
+      'Santa Fe', 'Palisade', 'Ioniq 5', 'Air EV', 'Almaz', 'Confero',
+      'Cortez', 'Binguo EV', 'Carry', 'Ignis', 'Baleno', 'Jimny', 'Fronx',
+      'L300', 'Triton', 'Hilux', 'Rangger', 'D-Max', 'Panther', 'Kijang',
+      // Motor
+      'Beat', 'Vario 125', 'Vario 160', 'Scoopy', 'Genio', 'PCX 160',
+      'ADV 160', 'Forza', 'Stylos 160', 'Revo', 'Supra X', 'Supra GTR',
+      'CB150R', 'CBR150R', 'CBR250RR', 'CRF150L', 'Sonic', 'NMAX',
+      'Aerox 155', 'Lexi', 'Fazzio', 'Grand Filano', 'Mio M3', 'Gear 125',
+      'Freego', 'XMAX', 'MT-15', 'R15', 'R25', 'Vixion', 'WR155R',
+      'XSR 155', 'Vespa Sprint', 'Vespa Primavera', 'Vespa LX', 'Vespa GTS',
+      'KLX 150', 'Ninja 250', 'W175', 'Satria F150', 'Nex II', 'Address'
+    ];
+
     function formatRupiah(n) {
       const num = Math.round(Number(n) || 0);
       return 'Rp ' + num.toLocaleString('id-ID');
@@ -999,6 +1021,7 @@
         expenses: [],
         mealLogs: [],
         kasbonLogs: [],
+        vehicleTypes: [...DEFAULT_VEHICLE_TYPES],
         cart: {
           customer: '',
           carBrand: '',
@@ -1052,6 +1075,7 @@
           expenses: Array.isArray(parsed.expenses) ? parsed.expenses : def.expenses,
           mealLogs: Array.isArray(parsed.mealLogs) ? parsed.mealLogs : def.mealLogs,
           kasbonLogs: Array.isArray(parsed.kasbonLogs) ? parsed.kasbonLogs : def.kasbonLogs,
+          vehicleTypes: Array.isArray(parsed.vehicleTypes) && parsed.vehicleTypes.length > 0 ? parsed.vehicleTypes : [...DEFAULT_VEHICLE_TYPES],
           deletedIds: parsed.deletedIds && typeof parsed.deletedIds === 'object' ? parsed.deletedIds : {},
           cart: parsed.cart && typeof parsed.cart === 'object' ? { ...def.cart, ...parsed.cart } : def.cart,
         };
@@ -1254,6 +1278,7 @@
           expenses: Array.isArray(appState.expenses) ? appState.expenses : [],
           mealLogs: Array.isArray(appState.mealLogs) ? appState.mealLogs : [],
           kasbonLogs: Array.isArray(appState.kasbonLogs) ? appState.kasbonLogs : [],
+          vehicleTypes: Array.isArray(appState.vehicleTypes) ? appState.vehicleTypes : [...DEFAULT_VEHICLE_TYPES],
           settings: appState.settings || {},
         };
         const res = await fetch(url, {
@@ -1314,6 +1339,7 @@
             expenses: Array.isArray(appState.expenses) ? appState.expenses : [],
             mealLogs: Array.isArray(appState.mealLogs) ? appState.mealLogs : [],
             kasbonLogs: Array.isArray(appState.kasbonLogs) ? appState.kasbonLogs : [],
+            vehicleTypes: Array.isArray(appState.vehicleTypes) ? appState.vehicleTypes : [...DEFAULT_VEHICLE_TYPES],
             settings: appState.settings || {},
           };
           await fetch(url, {
@@ -1372,6 +1398,9 @@
           if (Array.isArray(d.expenses)) appState.expenses = d.expenses;
           if (Array.isArray(d.mealLogs)) appState.mealLogs = d.mealLogs;
           if (Array.isArray(d.kasbonLogs)) appState.kasbonLogs = d.kasbonLogs;
+          if (Array.isArray(d.vehicleTypes) && d.vehicleTypes.length > 0) {
+            appState.vehicleTypes = Array.from(new Set([...DEFAULT_VEHICLE_TYPES, ...d.vehicleTypes]));
+          }
           if (d.settings && typeof d.settings === 'object' && Object.keys(d.settings).length > 0) {
             const activeUrl = (d.settings.googleSheetUrl || '').trim() || url;
             appState.settings = { ...appState.settings, ...d.settings, googleSheetUrl: activeUrl };
@@ -2192,1317 +2221,266 @@
     async function handleReceiptPrintClick() {
       const printer = appState.settings?.printer || { connection: 'BROWSER', paperSize: '58mm', copies: 1 };
       const conn = printer.connection || 'BROWSER';
+      const paperSize = printer.paperSize || appState.settings?.receipt?.paperSize || '58mm';
       const copies = Math.min(5, Math.max(1, Number(printer.copies) || 1));
+      const area = document.getElementById('receiptPrintArea');
+      const plainText = area ? area.innerText.trim() : '';
 
-      if (conn === 'BLUETOOTH' && thermalBluetoothCharacteristic) {
+      if (conn === 'BLUETOOTH' && thermalBluetoothCharacteristic && plainText) {
         try {
-          await printTextToBluetoothThermal(getPlainReceiptText(), copies);
-          showToast('Struk berhasil dikirim ke printer thermal Bluetooth!');
+          await printTextToBluetoothThermal(plainText, copies);
+          showToast('Struk berhasil dikirim ke printer Bluetooth!');
           return;
         } catch (err) {
-          showToast('Gagal kirim ke Bluetooth, beralih ke Print Browser: ' + err.message, 'warning');
+          showToast('Gagal cetak Bluetooth: ' + err.message, 'warning');
         }
       }
-
-      printReceiptViaBrowser(printer.paperSize || appState.settings?.receipt?.paperSize || '58mm', copies);
+      printReceiptViaBrowser(paperSize, copies);
     }
 
-    function getPlainReceiptText() {
-      const area = document.getElementById('receiptPrintArea');
-      if (!area) return '';
-      return String(area.innerText || area.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
+    async function connectThermalBluetoothPrinter() {
+      if (!navigator.bluetooth) {
+        showToast('Browser ini tidak mendukung Web Bluetooth. Gunakan Google Chrome atau Microsoft Edge.', 'error');
+        return;
+      }
+      try {
+        showToast('Mencari printer thermal Bluetooth...', 'warning');
+        const device = await navigator.bluetooth.requestDevice({
+          acceptAllDevices: true,
+          optionalServices: [
+            '000018f0-0000-1000-8000-00805f9b34fb',
+            'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+            '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+            '0000ff00-0000-1000-8000-00805f9b34fb',
+          ],
+        });
+        const server = await device.gatt.connect();
+        const services = await server.getPrimaryServices();
+        let foundChar = null;
+        for (const svc of services) {
+          const chars = await svc.getCharacteristics();
+          for (const ch of chars) {
+            if (ch.properties.write || ch.properties.writeWithoutResponse) {
+              foundChar = ch;
+              break;
+            }
+          }
+          if (foundChar) break;
+        }
+        if (!foundChar) throw new Error('Karakteristik tulis (ESC/POS) tidak ditemukan pada printer ini.');
+        thermalBluetoothDevice = device;
+        thermalBluetoothCharacteristic = foundChar;
+        appState.settings.printer.connection = 'BLUETOOTH';
+        appState.settings.printer.connected = true;
+        device.addEventListener('gattserverdisconnected', () => {
+          thermalBluetoothCharacteristic = null;
+          appState.settings.printer.connected = false;
+          renderAll(true);
+          showToast('Koneksi printer Bluetooth terputus.', 'warning');
+        });
+        syncAction();
+        renderAll(true);
+        showToast(`Printer "${device.name || 'Thermal BT'}" berhasil terhubung!`);
+      } catch (err) {
+        thermalBluetoothCharacteristic = null;
+        appState.settings.printer.connected = false;
+        renderAll(true);
+        showToast('Gagal menghubungkan Bluetooth: ' + (err.message || err), 'error');
+      }
+    }
+
+    function disconnectThermalBluetoothPrinter() {
+      if (thermalBluetoothDevice && thermalBluetoothDevice.gatt && thermalBluetoothDevice.gatt.connected) {
+        thermalBluetoothDevice.gatt.disconnect();
+      }
+      thermalBluetoothDevice = null;
+      thermalBluetoothCharacteristic = null;
+      appState.settings.printer.connected = false;
+      syncAction();
+      renderAll(true);
+      showToast('Printer Bluetooth diputuskan.');
     }
 
     async function printTextToBluetoothThermal(text, copies = 1) {
       if (!thermalBluetoothCharacteristic) throw new Error('Printer Bluetooth belum terhubung.');
       const encoder = new TextEncoder();
-      const initCmd = new Uint8Array([0x1B, 0x40]); // ESC @ Reset
-      const feedCmd = new Uint8Array([0x0A, 0x0A, 0x0A]);
-      for (let i = 0; i < copies; i++) {
+      const initCmd = new Uint8Array([0x1B, 0x40]);
+      const cutFeed = new Uint8Array([0x0A, 0x0A, 0x0A]);
+      const cleanText = String(text || '').replace(/\r\n/g, '\n') + '\n';
+      const bodyBytes = encoder.encode(cleanText);
+      const chunkSize = 180;
+      for (let c = 0; c < copies; c++) {
         await thermalBluetoothCharacteristic.writeValue(initCmd);
-        const bytes = encoder.encode(text + '\n');
-        const chunkSize = 100;
-        for (let offset = 0; offset < bytes.length; offset += chunkSize) {
-          const chunk = bytes.slice(offset, offset + chunkSize);
-          await thermalBluetoothCharacteristic.writeValue(chunk);
+        for (let i = 0; i < bodyBytes.length; i += chunkSize) {
+          const chunk = bodyBytes.slice(i, i + chunkSize);
+          if (thermalBluetoothCharacteristic.properties.writeWithoutResponse) {
+            await thermalBluetoothCharacteristic.writeValueWithoutResponse(chunk);
+          } else {
+            await thermalBluetoothCharacteristic.writeValue(chunk);
+          }
         }
-        await thermalBluetoothCharacteristic.writeValue(feedCmd);
+        await thermalBluetoothCharacteristic.writeValue(cutFeed);
       }
     }
 
     function printReceiptViaBrowser(paperSize = '58mm', copies = 1) {
       const area = document.getElementById('receiptPrintArea');
-      if (!area) return showToast('Area struk tidak ditemukan.', 'error');
-      const widthMm = paperSize === '80mm' ? '80mm' : '58mm';
-      const contentHtml = Array.from({ length: copies }).map((_, idx) => `
-        <div class="receipt-copy" ${idx > 0 ? 'style="page-break-before: always; margin-top: 8px;"' : ''}>
-          ${area.innerHTML}
-        </div>
-      `).join('');
-
-      const win = window.open('', '_blank', 'width=380,height=600');
+      if (!area) return;
+      const width = paperSize === '80mm' ? '80mm' : '58mm';
+      const win = window.open('', '_blank', 'width=360,height=600');
       if (!win) {
-        window.print();
+        showToast('Popup cetak diblokir browser. Izinkan popup lalu coba lagi.', 'warning');
         return;
       }
+      const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Cetak Struk</title><style>@page{size:${width} auto;margin:0}body{font-family:monospace;font-size:11px;width:${width};margin:0;padding:8px;color:#000}.receipt-copy{page-break-after:always}.receipt-copy:last-child{page-break-after:auto}</style></head><body>${Array.from({ length: copies }).map(() => `<div class="receipt-copy">${area.innerHTML}</div>`).join('')}</body></html>`;
       win.document.open();
-      win.document.write(`<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <title>Cetak Struk</title>
-  <style>
-    @page { size: ${widthMm} auto; margin: 0; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 4mm;
-      width: ${widthMm};
-      font-family: 'Courier New', Courier, monospace;
-      font-size: ${paperSize === '80mm' ? '12px' : '11px'};
-      line-height: 1.35;
-      color: #000;
-      background: #fff;
-    }
-    .text-center { text-align: center; }
-    .font-bold { font-weight: 700; }
-    .text-sm { font-size: ${paperSize === '80mm' ? '14px' : '12px'}; }
-    .flex { display: flex; }
-    .justify-between { justify-content: space-between; }
-    .gap-2 { gap: 8px; }
-    .space-y-0\\.5 > * + * { margin-top: 2px; }
-    .space-y-1 > * + * { margin-top: 4px; }
-    .pb-2 { padding-bottom: 6px; }
-    .pt-2 { padding-top: 6px; }
-    .border-b { border-bottom: 1px dashed #000; }
-    .border-t { border-top: 1px dashed #000; }
-  </style>
-</head>
-<body>
-  ${contentHtml}
-  <script>
-    window.onload = function() {
-      setTimeout(function() {
-        window.focus();
-        window.print();
-        setTimeout(function() { window.close(); }, 300);
-      }, 150);
-    };
-  <\/script>
-</body>
-</html>`);
+      win.document.write(html);
       win.document.close();
-      showToast(`Jendela cetak ${paperSize} dibuka (${copies} salinan).`);
-    }
-    function handleReceiptModalClose() {
-      const target = receiptModalCloseRedirect;
-      receiptModalCloseRedirect = null;
-      closeModal('receiptModal');
-      if (target === 'CAR_QUEUE') {
-        appState.activePage = 'pos';
-        appState.posSubView = 'CAR_QUEUE';
-        renderAll();
-      }
-    }
-    function openCarQueueReceiptModal(queueId, redirectOnClose = false) {
-      const ord = (appState.carQueue || []).find(o => o.id === queueId);
-      if (!ord) return;
-      const total = ord.items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
-      const vehicleLabel = String(ord.carBrand || '').trim() || 'Kendaraan';
-      receiptModalCloseRedirect = redirectOnClose ? 'CAR_QUEUE' : null;
-      receiptModalPrintLabel = `tiket antrean ${ord.id}`;
-      document.getElementById('receiptModalTitle').textContent = redirectOnClose ? 'Disimpan ke Antrean Kendaraan' : 'Tiket Antrean Kendaraan';
-      document.getElementById('receiptPrinterStatusLabel').textContent = `${ord.id} • Belum masuk Riwayat Transaksi`;
-      const banner = document.getElementById('receiptSavedBanner');
-      document.getElementById('receiptSavedBannerTitle').textContent = 'Berhasil Masuk Antrean Kendaraan!';
-      document.getElementById('receiptSavedBannerSub').textContent = 'Tekan Tutup untuk membuka Antrean Kendaraan, atau Cetak tiket antrean.';
-      if (redirectOnClose) { banner.classList.remove('hidden'); banner.classList.add('flex'); }
-      else { banner.classList.add('hidden'); banner.classList.remove('flex'); }
-      document.getElementById('receiptPrintArea').innerHTML = `
-        <div class="text-center border-b border-dashed border-slate-400 pb-2">
-          <div class="font-bold text-sm">Ombak POS & Carwash</div>
-          <div class="font-bold">*** TIKET ANTREAN KENDARAAN ***</div>
-          <div>Status: BELUM BAYAR</div>
-        </div>
-        <div class="space-y-0.5 border-b border-dashed border-slate-400 pb-2">
-          <div>No Antrean: ${escapeHtml(ord.id)}</div>
-          <div>Tgl: ${escapeHtml(ord.dateIn)} ${escapeHtml(ord.timeIn)}</div>
-          <div>Pelanggan: ${escapeHtml(ord.customer)}</div>
-          <div>Kendaraan: ${escapeHtml(vehicleLabel)} (${escapeHtml(formatPlateLabel(ord.plateNumber))})</div>
-        </div>
-        <div class="space-y-1 border-b border-dashed border-slate-400 pb-2">
-          ${ord.items.map(it => {
-            const ws = (it.washerIds || []).map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ');
-            return `<div><div class="flex justify-between gap-2"><span>${it.qty}x ${escapeHtml(it.name)}</span><span>${formatRupiah(it.price * it.qty)}</span></div>${ws ? `<div class="text-slate-500">  Pencuci: ${escapeHtml(ws)}</div>` : ''}</div>`;
-          }).join('')}
-        </div>
-        <div class="flex justify-between font-bold"><span>ESTIMASI TOTAL</span><span>${formatRupiah(total)}</span></div>
-        <div class="text-center pt-2 border-t border-dashed border-slate-400">Silakan panggil antrean ini saat Checkout</div>`;
-      openModal('receiptModal');
-    }
-    function openReceiptModal(trxId, showSaved = false) {
-      const trx = appState.transactions.find(t => t.id === trxId);
-      if (!trx) return;
-      const m = calculateTrxMetrics(trx);
-      const isCarpetTrx = (trx.items || []).some(isCarpetItem);
-      const vehicleLabel = String(trx.carBrand || '').trim() || (isCarpetTrx ? 'Karpet' : 'Kendaraan');
-      const rcpt = appState.settings.receipt || { storeName: 'Ombak POS & Carwash', address: 'Jl. Sudirman No. 88, Pekanbaru', phone: '0812-3456-7890', footer: 'Terima kasih atas kunjungan Anda!', paperSize: '58mm' };
-      receiptModalCloseRedirect = null;
-      receiptModalPrintLabel = `struk thermal ${rcpt.paperSize}`;
-      const titleEl = document.getElementById('receiptModalTitle');
-      const statusEl = document.getElementById('receiptPrinterStatusLabel');
-      const banner = document.getElementById('receiptSavedBanner');
-      const bannerTitle = document.getElementById('receiptSavedBannerTitle');
-      const bannerSub = document.getElementById('receiptSavedBannerSub');
-      if (showSaved) {
-        if (titleEl) titleEl.textContent = 'Checkout Berhasil';
-        if (statusEl) statusEl.textContent = `${trx.id} • Tersimpan di Riwayat Transaksi`;
-        if (bannerTitle) bannerTitle.textContent = 'Transaksi Berhasil Disimpan ke Riwayat!';
-        if (bannerSub) bannerSub.textContent = `Total ${formatRupiah(m.grandTotal)} • ${trx.paymentMethod}${trx.paymentMethod === 'Cash' ? ` (Kembali ${formatRupiah(trx.cashChange)})` : ''}`;
-        banner.classList.remove('hidden'); banner.classList.add('flex');
-      } else {
-        if (titleEl) titleEl.textContent = 'Cetak Struk';
-        if (statusEl) statusEl.textContent = `Kertas ${rcpt.paperSize} • Preview Struk`;
-        banner.classList.add('hidden'); banner.classList.remove('flex');
-      }
-      document.getElementById('receiptPrintArea').innerHTML = `
-        <div class="text-center border-b border-dashed border-slate-400 pb-2">
-          <div class="font-bold text-sm">${escapeHtml(rcpt.storeName)}</div>
-          <div>${escapeHtml(appState.settings.appBranding.appSubtitle)}</div>
-          <div>${escapeHtml(rcpt.address)}</div>
-          <div>${escapeHtml(rcpt.phone)}</div>
-        </div>
-        <div class="space-y-0.5 border-b border-dashed border-slate-400 pb-2">
-          <div>No: ${escapeHtml(trx.id)}</div>
-          <div>Tgl: ${escapeHtml(trx.date)} ${escapeHtml(trx.time)}</div>
-          <div>Pelanggan: ${escapeHtml(trx.customer)}</div>
-          <div>${isCarpetTrx ? `Jenis: ${escapeHtml(vehicleLabel)}` : `Kendaraan: ${escapeHtml(vehicleLabel)} (${escapeHtml(formatPlateLabel(trx.plateNumber))})`}</div>
-        </div>
-        <div class="space-y-1 border-b border-dashed border-slate-400 pb-2">
-          ${trx.items.map(it => {
-            const ws = (it.washerIds || []).map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ');
-            return `<div><div class="flex justify-between gap-2"><span>${it.qty}x ${escapeHtml(it.name)}</span><span>${formatRupiah(it.price * it.qty)}</span></div>${ws ? `<div class="text-slate-500">  Pencuci: ${escapeHtml(ws)}</div>` : ''}</div>`;
-          }).join('')}
-        </div>
-        <div class="space-y-0.5">
-          <div class="flex justify-between font-bold"><span>TOTAL</span><span>${formatRupiah(m.grandTotal)}</span></div>
-          <div class="flex justify-between"><span>Bayar (${escapeHtml(trx.paymentMethod)})</span><span>${formatRupiah(trx.cashReceived)}</span></div>
-          ${trx.paymentMethod === 'Cash' ? `<div class="flex justify-between"><span>Kembali</span><span>${formatRupiah(trx.cashChange)}</span></div>` : ''}
-        </div>
-        <div class="text-center pt-2 border-t border-dashed border-slate-400">${escapeHtml(rcpt.footer)}</div>`;
-      openModal('receiptModal');
-    }
-
-    // --- ANTREAN MOBIL ---
-    function buildCarQueueHtml() {
-      const list = appState.carQueue || [];
-      const q = String(appState.carQueueSearchQuery || '').trim().toLowerCase();
-      const filtered = list.filter(ord => {
-        if (!q) return true;
-        const vehicleLabel = String(ord.carBrand || '').trim() || 'Kendaraan';
-        return [ord.id, ord.customer, vehicleLabel, formatPlateLabel(ord.plateNumber), ...ord.items.map(i => i.name)].join(' ').toLowerCase().includes(q);
-      });
-      const ownerMode = isOwner();
-      const selIds = selectedBulkIds.carQueue || [];
-      const allSel = ownerMode && filtered.length > 0 && filtered.every(o => selIds.includes(o.id));
-      const allIdsJson = escapeHtml(JSON.stringify(filtered.map(o => o.id)));
-      return `
-        <div class="space-y-3">
-          <div class="force-light-surface p-3.5 rounded-2xl border shadow-card flex flex-wrap items-center justify-between gap-2.5">
-            <div>
-              <h3 class="text-sm font-extrabold text-slate-900">Antrean Kendaraan (${list.length} Aktif)</h3>
-              <p class="text-xs text-slate-500">Pesanan tersimpan di sini sebelum Checkout ke Riwayat Transaksi</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              ${ownerMode && filtered.length > 0 ? `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold cursor-pointer"><input type="checkbox" ${allSel ? 'checked' : ''} onchange="toggleBulkSelectAll('carQueue', ${allIdsJson}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua</span></label>` : ''}
-              ${ownerMode && selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('carQueue', 'antrean kendaraan')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${selIds.length})</span></button>` : ''}
-              <div class="relative w-full sm:w-56">
-                <input type="text" value="${escapeHtml(appState.carQueueSearchQuery || '')}" oninput="appState.carQueueSearchQuery=this.value; renderAll();" placeholder="Cari kendaraan / plat / nama..." class="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs font-semibold" />
-                <span class="text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">${icon('search','w-3.5 h-3.5')}</span>
-              </div>
-              <button type="button" onclick="setPosSubView('CATALOG')" class="px-3 py-1.5 rounded-xl brand-btn text-xs font-extrabold">+ Pesanan Baru</button>
-            </div>
-          </div>
-          ${filtered.length === 0 ? `
-            <div class="force-light-surface p-10 rounded-2xl border shadow-card text-center space-y-1.5">
-              <div class="text-sm font-extrabold text-slate-700">Belum ada kendaraan di antrean</div>
-              <p class="text-xs text-slate-400">Tambahkan layanan di Katalog POS lalu klik "Simpan ke Antrean Kendaraan" di Keranjang.</p>
-            </div>` : `
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              ${filtered.map(ord => {
-                const total = ord.items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
-                const vehicleLabel = String(ord.carBrand || '').trim() || 'Kendaraan';
-                const washerIds = Array.from(new Set(ord.items.flatMap(it => isWashServiceCategory(it.category) ? (it.washerIds || []) : [])));
-                const ws = washerIds.map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ');
-                const checked = selIds.includes(ord.id);
-                return `
-                  <div class="force-light-surface p-4 rounded-2xl border ${checked ? 'border-rose-300 bg-rose-50/40' : 'border-sky-200/80'} shadow-card flex flex-col justify-between gap-3 text-xs">
-                    <div class="space-y-1.5">
-                      <div class="flex items-start justify-between gap-2">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          ${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('carQueue', '${escapeJsAttr(ord.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}
-                          <span class="font-extrabold text-indigo-600">${escapeHtml(ord.id)}</span>
-                          <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-xs font-extrabold uppercase">Antrean</span>
-                        </div>
-                        <span class="text-sm font-extrabold text-slate-900">${formatRupiah(total)}</span>
-                      </div>
-                      <div class="text-sm font-extrabold text-slate-900">${escapeHtml(vehicleLabel)} <span class="text-slate-500 font-bold">• ${escapeHtml(formatPlateLabel(ord.plateNumber))}</span></div>
-                      <div class="text-slate-600 font-semibold">Pelanggan: <b>${escapeHtml(ord.customer)}</b> • ${escapeHtml(ord.dateIn)} ${escapeHtml(ord.timeIn)}</div>
-                      <div class="text-slate-600">${ord.items.map(i => `${i.qty}x ${escapeHtml(i.name)}`).join(', ')}</div>
-                      <div class="text-slate-500">Carwasher: ${ws ? `<b class="text-indigo-700">${escapeHtml(ws)}</b>` : '<span class="text-amber-600 font-bold">Belum dipilih</span>'}</div>
-                    </div>
-                    <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
-                      <div class="flex items-center gap-1">
-                        <button type="button" onclick="openCarQueueReceiptModal('${escapeJsAttr(ord.id)}', false)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-600" title="Cetak Tiket Antrean">${icon('printer','w-3.5 h-3.5')}</button>
-                        <button type="button" onclick="deleteCarQueueOrder('${escapeJsAttr(ord.id)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white" title="Hapus Antrean">${icon('trash-2','w-3.5 h-3.5')}</button>
-                      </div>
-                      <button type="button" onclick="recallCarQueueToCart('${escapeJsAttr(ord.id)}')" class="px-3 py-1.5 rounded-xl brand-btn font-extrabold">Panggil / Checkout →</button>
-                    </div>
-                  </div>`;
-              }).join('')}
-            </div>`}
-        </div>`;
-    }
-    function recallCarQueueToCart(queueId) {
-      const ord = (appState.carQueue || []).find(o => o.id === queueId);
-      if (!ord) return showToast('Data antrean tidak ditemukan.', 'error');
-      const total = ord.items.reduce((s, it) => s + (Number(it.price) || 0) * (Number(it.qty) || 1), 0);
-      appState.cart = {
-        customer: ord.customer || '',
-        carBrand: ord.carBrand || '',
-        plateNumber: ord.plateNumber === 'Umum' ? '' : (ord.plateNumber || ''),
-        paymentMethod: ord.paymentMethod || 'Cash',
-        cashReceived: total,
-        cashManuallyEdited: false,
-        editingCarQueueId: ord.id,
-        items: ord.items.map(i => ({ ...i, washerIds: [...(i.washerIds || [])] })),
-      };
-      renderAll();
-      openCartModal();
-      showToast(`Antrean ${ord.id} dipanggil ke Keranjang!`);
-    }
-    function deleteCarQueueOrder(queueId) {
-      markDeleted('carQueue', queueId);
-      appState.carQueue = (appState.carQueue || []).filter(o => o.id !== queueId);
-      renderAll();
-      showToast(`Antrean ${queueId} dihapus.`, 'warning');
-    }
-
-    // --- ANTREAN KARPET ---
-    function buildWasherPillsHtml(ids, fnName) {
-      return getCarwashers().map(cw => {
-        const on = ids.includes(cw.id);
-        return `<button type="button" onclick="${fnName}('${escapeJsAttr(cw.id)}')" class="px-2.5 py-1 rounded-xl text-xs font-bold border ${on ? 'brand-btn' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-400'}">${on ? '✓ ' : ''}${escapeHtml(cw.name)}</button>`;
-      }).join('');
-    }
-    function buildCarpetDropOffFormHtml() {
-      return `
-        <div class="max-w-2xl mx-auto w-full force-light-surface p-4 sm:p-6 rounded-2xl border shadow-card space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm font-extrabold text-slate-900">Input Karpet Masuk (Drop-Off)</h3>
-              <p class="text-xs text-slate-500">Simpan jenis/ukuran karpet, harga, dan pencuci</p>
-            </div>
-            <button type="button" onclick="setPosSubView('CARPET_QUEUE')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 text-xs font-extrabold">Lihat Antrean Karpet →</button>
-          </div>
-          <form onsubmit="addNewCarpetOrder(event)" class="space-y-3 text-xs">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label class="block font-bold text-slate-600 mb-1">Nama Pelanggan</label><input id="crpInCustomer" type="text" required placeholder="Cth: Ibu Sari" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-              <div><label class="block font-bold text-slate-600 mb-1">No. HP / WA</label><input id="crpInPhone" type="text" placeholder="0812..." class="w-full px-3 py-2 rounded-xl font-semibold" /></div>
-              <div><label class="block font-bold text-slate-600 mb-1">Jenis Karpet</label><input id="crpInType" type="text" list="carpetTypeDatalist" required placeholder="Karpet Bulu" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-              <div><label class="block font-bold text-slate-600 mb-1">Ukuran / Jumlah</label><input id="crpInSize" type="text" required placeholder="2x3m (1 Lembar)" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-              <div><label class="block font-bold text-slate-600 mb-1">Harga Cucian (Rp)</label><input id="crpInPrice" type="number" min="1000" step="1000" required placeholder="65000" class="w-full px-3 py-2 rounded-xl font-extrabold text-indigo-600" /></div>
-              <div><label class="block font-bold text-slate-600 mb-1">Status Awal</label><select id="crpInStatus" class="w-full px-3 py-2 rounded-xl font-bold"><option value="DICUCI">Sedang Dicuci / Dijemur</option><option value="SIAP_DIAMBIL">Siap Diambil</option></select></div>
-            </div>
-            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-              <div class="font-bold text-slate-700">Carwasher (Opsional saat masuk):</div>
-              <div id="newCarpetWashersPills" class="flex flex-wrap gap-1.5">${buildWasherPillsHtml(newCarpetWasherIds, 'toggleNewCarpetWasher')}</div>
-            </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl brand-btn font-extrabold flex items-center justify-center gap-1.5">${icon('plus-circle')}<span>Simpan Tiket Karpet</span></button>
-          </form>
-        </div>`;
-    }
-    function buildCarpetQueueHtml() {
-      const all = appState.carpetOrders;
-      const filter = appState.carpetStatusFilter;
-      const q = appState.carpetSearchQuery.trim().toLowerCase();
-      const filtered = all.filter(o => {
-        if (filter === 'AKTIF' && o.status === 'LUNAS') return false;
-        if (filter === 'DICUCI' && o.status !== 'DICUCI') return false;
-        if (filter === 'SIAP_DIAMBIL' && o.status !== 'SIAP_DIAMBIL') return false;
-        if (filter === 'LUNAS' && o.status !== 'LUNAS') return false;
-        if (!q) return true;
-        return [o.id, o.customer, o.phone, o.carpetType, o.carpetSize].join(' ').toLowerCase().includes(q);
-      });
-      const ownerMode = isOwner();
-      const selIds = selectedBulkIds.carpetOrders || [];
-      const allSel = ownerMode && filtered.length > 0 && filtered.every(o => selIds.includes(o.id));
-      const allIdsJson = escapeHtml(JSON.stringify(filtered.map(o => o.id)));
-      return `
-        <div class="space-y-3">
-          <div class="force-light-surface p-3.5 rounded-2xl border shadow-card flex flex-wrap items-center justify-between gap-2.5">
-            <div class="inline-flex flex-wrap bg-slate-50 p-1 rounded-xl border border-slate-200/80 text-xs font-bold">
-              ${[
-                { id: 'AKTIF', label: `Aktif (${all.filter(o=>o.status!=='LUNAS').length})` },
-                { id: 'SIAP_DIAMBIL', label: `Siap (${all.filter(o=>o.status==='SIAP_DIAMBIL').length})` },
-                { id: 'DICUCI', label: `Dicuci (${all.filter(o=>o.status==='DICUCI').length})` },
-                { id: 'LUNAS', label: `Lunas (${all.filter(o=>o.status==='LUNAS').length})` },
-              ].map(t => `<button type="button" onclick="appState.carpetStatusFilter='${t.id}'; renderAll();" class="px-2.5 py-1 rounded-lg ${filter === t.id ? 'bg-brand text-white' : 'text-slate-600 hover:bg-white'}">${t.label}</button>`).join('')}
-            </div>
-            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-              ${ownerMode && filtered.length > 0 ? `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold cursor-pointer"><input type="checkbox" ${allSel ? 'checked' : ''} onchange="toggleBulkSelectAll('carpetOrders', ${allIdsJson}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua</span></label>` : ''}
-              ${ownerMode && selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('carpetOrders', 'tiket karpet')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${selIds.length})</span></button>` : ''}
-              <div class="relative flex-1 sm:w-52">
-                <input type="text" value="${escapeHtml(appState.carpetSearchQuery)}" oninput="appState.carpetSearchQuery=this.value; renderAll();" placeholder="Cari pelanggan / karpet..." class="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs font-semibold" />
-                <span class="text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">${icon('search','w-3.5 h-3.5')}</span>
-              </div>
-              <button type="button" onclick="appState.posCategoryFilter='CARPET'; setPosSubView('CATALOG');" class="px-3 py-1.5 rounded-xl brand-btn text-xs font-extrabold whitespace-nowrap">+ Input Karpet</button>
-            </div>
-          </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            ${filtered.map(ord => {
-              const ws = (ord.washerIds || []).map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ');
-              const isLunas = ord.status === 'LUNAS', isSiap = ord.status === 'SIAP_DIAMBIL';
-              const checked = selIds.includes(ord.id);
-              const badge = isLunas ? '<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-600 border border-indigo-200/70 text-xs font-extrabold uppercase">✓ Lunas</span>' : isSiap ? '<span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200/70 text-xs font-extrabold uppercase">Siap Diambil</span>' : '<span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/70 text-xs font-extrabold uppercase">Dicuci / Jemur</span>';
-              return `
-                <div class="force-light-surface p-3.5 rounded-2xl border ${checked ? 'border-rose-300 bg-rose-50/40' : isSiap ? 'border-sky-200' : ''} shadow-card flex flex-col justify-between gap-2.5 text-xs">
-                  <div class="space-y-1.5">
-                    <div class="flex items-start justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('carpetOrders', '${escapeJsAttr(ord.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<span class="font-extrabold text-indigo-600">${escapeHtml(ord.id)}</span>${badge}</div><span class="text-sm font-extrabold text-slate-900">${formatRupiah(ord.price)}</span></div>
-                    <div class="font-extrabold text-slate-900">${escapeHtml(ord.customer)} ${ord.phone ? `<span class="text-slate-400 font-semibold">• ${escapeHtml(ord.phone)}</span>` : ''}</div>
-                    <div class="text-slate-600 font-semibold">${escapeHtml(ord.carpetType)} (${escapeHtml(ord.carpetSize)})</div>
-                    <div class="text-slate-500">Carwasher: ${ws ? `<b class="text-indigo-700">${escapeHtml(ws)}</b>` : '<span class="text-amber-600 font-bold">Belum dipilih</span>'}</div>
-                  </div>
-                  <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
-                    <div class="flex items-center gap-1">
-                      ${!isLunas && !isSiap ? `<button type="button" onclick="markCarpetReady('${escapeJsAttr(ord.id)}')" class="px-2 py-1 rounded-xl bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white font-bold">Siap</button>` : ''}
-                      ${!isLunas && isSiap ? `<button type="button" onclick="markCarpetWashing('${escapeJsAttr(ord.id)}')" class="px-2 py-1 rounded-xl bg-slate-100 text-slate-600 font-bold">Batal</button>` : ''}
-                      ${!isLunas ? `<button type="button" onclick="openEditCarpetOrderModal('${escapeJsAttr(ord.id)}')" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white" title="Edit Tiket">${icon('pencil','w-3.5 h-3.5')}</button>` : ''}
-                      <button type="button" onclick="deleteCarpetOrder('${escapeJsAttr(ord.id)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white" title="Hapus">${icon('trash-2','w-3.5 h-3.5')}</button>
-                    </div>
-                    ${isLunas ? `<button type="button" onclick="openReceiptModal('${escapeJsAttr(ord.paidTrxId)}')" class="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-600 font-extrabold">Struk</button>` : isSiap ? `<button type="button" onclick="checkoutCarpetOrder('${escapeJsAttr(ord.id)}')" class="px-3 py-1.5 rounded-xl brand-btn font-extrabold">Bayar →</button>` : `<span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-400 font-bold">Terkunci</span>`}
-                  </div>
-                </div>`;
-            }).join('') || `<div class="md:col-span-2 lg:col-span-3 force-light-surface p-8 rounded-2xl border shadow-card text-center text-xs text-slate-400">Tidak ada tiket karpet pada filter ini.</div>`}
-          </div>
-        </div>`;
-    }
-    function toggleNewCarpetWasher(id) {
-      const i = newCarpetWasherIds.indexOf(id); if (i >= 0) newCarpetWasherIds.splice(i, 1); else newCarpetWasherIds.push(id);
-      document.getElementById('newCarpetWashersPills').innerHTML = buildWasherPillsHtml(newCarpetWasherIds, 'toggleNewCarpetWasher');
-    }
-    function addNewCarpetOrder(e) {
-      e.preventDefault();
-      const dateIn = getSystemDateStr();
-      const id = generateSeqId(appState.carpetOrders, 'KRP', dateIn);
-      appState.carpetOrders.unshift({
-        id, dateIn, timeIn: getSystemTimeStr(),
-        customer: document.getElementById('crpInCustomer').value.trim(),
-        phone: document.getElementById('crpInPhone').value.trim(),
-        carpetType: document.getElementById('crpInType').value.trim(),
-        carpetSize: document.getElementById('crpInSize').value.trim(),
-        price: Number(document.getElementById('crpInPrice').value) || 0,
-        washerIds: [...newCarpetWasherIds], status: document.getElementById('crpInStatus').value, paidTrxId: null
-      });
-      newCarpetWasherIds = [];
-      syncAction();
-      renderAll(true);
-      showToast(`Tiket karpet ${id} berhasil disimpan!`);
-    }
-    function markCarpetReady(id) { const o = appState.carpetOrders.find(x => x.id === id); if (o) { o.status = 'SIAP_DIAMBIL'; syncAction(); renderAll(true); showToast(`Karpet ${id} siap diambil!`); } }
-    function markCarpetWashing(id) { const o = appState.carpetOrders.find(x => x.id === id); if (o) { o.status = 'DICUCI'; syncAction(); renderAll(true); } }
-    function deleteCarpetOrder(id) { markDeleted('carpetOrders', id); appState.carpetOrders = appState.carpetOrders.filter(x => x.id !== id); renderAll(true); showToast('Tiket karpet dihapus', 'warning'); }
-    function openEditCarpetOrderModal(id) {
-      const ord = appState.carpetOrders.find(o => o.id === id); if (!ord) return;
-      editingCarpetOrderId = id; editingCarpetWasherIds = [...ord.washerIds];
-      document.getElementById('editCarpetModalSub').textContent = `${ord.id} • Masuk ${ord.dateIn} ${ord.timeIn}`;
-      document.getElementById('editCrpCustomer').value = ord.customer;
-      document.getElementById('editCrpPhone').value = ord.phone || '';
-      document.getElementById('editCrpType').value = ord.carpetType;
-      document.getElementById('editCrpSize').value = ord.carpetSize;
-      document.getElementById('editCrpPrice').value = ord.price;
-      document.getElementById('editCrpStatus').value = ord.status === 'SIAP_DIAMBIL' ? 'SIAP_DIAMBIL' : 'DICUCI';
-      document.getElementById('editCrpWashersContainer').innerHTML = buildWasherPillsHtml(editingCarpetWasherIds, 'toggleEditCarpetWasher');
-      openModal('editCarpetOrderModal');
-    }
-    function toggleEditCarpetWasher(id) {
-      const i = editingCarpetWasherIds.indexOf(id); if (i >= 0) editingCarpetWasherIds.splice(i, 1); else editingCarpetWasherIds.push(id);
-      document.getElementById('editCrpWashersContainer').innerHTML = buildWasherPillsHtml(editingCarpetWasherIds, 'toggleEditCarpetWasher');
-    }
-    function saveEditedCarpetOrder(e) {
-      e.preventDefault();
-      const ord = appState.carpetOrders.find(o => o.id === editingCarpetOrderId); if (!ord) return;
-      ord.customer = document.getElementById('editCrpCustomer').value.trim();
-      ord.phone = document.getElementById('editCrpPhone').value.trim();
-      ord.carpetType = document.getElementById('editCrpType').value.trim();
-      ord.carpetSize = document.getElementById('editCrpSize').value.trim();
-      ord.price = Number(document.getElementById('editCrpPrice').value) || 0;
-      ord.status = document.getElementById('editCrpStatus').value;
-      ord.washerIds = [...editingCarpetWasherIds];
-      closeModal('editCarpetOrderModal'); syncAction(); renderAll(true); showToast(`Tiket karpet ${ord.id} diperbarui!`);
-    }
-    function checkoutCarpetOrder(id) {
-      const ord = appState.carpetOrders.find(o => o.id === id); if (!ord) return;
-      appState.cart = { customer: ord.customer, carBrand: '', plateNumber: 'Umum', paymentMethod: 'Cash', cashReceived: ord.price, cashManuallyEdited: false, editingCarQueueId: null, items: [{ itemId: 'carpet-queue-ticket', name: `${ord.carpetType} (${ord.carpetSize}) [${ord.id}]`, category: 'CARPET', price: ord.price, customPrice: true, qty: 1, washerIds: [...ord.washerIds], carpetOrderId: ord.id }] };
-      renderAll(true); openCartModal();
-    }
-
-    // =========================================================================
-    // 8. RIWAYAT TRANSAKSI
-    // =========================================================================
-    function getFilteredHistoryTransactions(applyPaymentFilter = true) {
-      const range = appState.historyDateRange;
-      const q = appState.historySearchQuery.trim().toLowerCase();
-      const payFilter = appState.historyPaymentFilter || 'ALL';
-      return appState.transactions.filter(t => {
-        if (!isDateInRange(t.date, range)) return false;
-        if (applyPaymentFilter && payFilter !== 'ALL' && t.paymentMethod !== payFilter) return false;
-        if (!q) return true;
-        return [t.id, t.customer, t.carBrand, t.plateNumber, ...t.items.map(i => i.name)].join(' ').toLowerCase().includes(q);
-      });
-    }
-
-    function buildHistoryPaymentCardsHtml(baseFiltered) {
-      const payFilter = appState.historyPaymentFilter || 'ALL';
-      const payStats = { ALL: { count: 0, total: 0 }, Cash: { count: 0, total: 0 }, Transfer: { count: 0, total: 0 }, QRIS: { count: 0, total: 0 } };
-      baseFiltered.forEach(t => {
-        const gt = calculateTrxMetrics(t).grandTotal;
-        payStats.ALL.count += 1;
-        payStats.ALL.total += gt;
-        if (payStats[t.paymentMethod]) {
-          payStats[t.paymentMethod].count += 1;
-          payStats[t.paymentMethod].total += gt;
-        }
-      });
-      return [
-        { id: 'ALL', label: 'Semua Metode', cls: 'bg-indigo-50/80 border-indigo-100 text-indigo-700' },
-        { id: 'Cash', label: 'Cash (Tunai)', cls: 'bg-emerald-50/80 border-emerald-100 text-emerald-700' },
-        { id: 'Transfer', label: 'Transfer Bank', cls: 'bg-sky-50/80 border-sky-100 text-sky-700' },
-        { id: 'QRIS', label: 'QRIS', cls: 'bg-violet-50/80 border-violet-100 text-violet-700' },
-      ].map(card => {
-        const st = payStats[card.id];
-        const active = payFilter === card.id;
-        return `
-          <button type="button" onclick="appState.historyPaymentFilter='${card.id}'; updateHistoryLiveView();" class="text-left p-4 rounded-2xl border shadow-card transition-all ${card.cls} ${active ? 'ring-2 ring-indigo-500 ring-offset-1' : 'hover:opacity-90'}">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-bold">${card.label}</span>
-              <span class="px-2 py-0.5 rounded-full bg-white/80 font-extrabold">${st.count} Trx</span>
-            </div>
-            <div class="text-lg font-extrabold text-slate-900 mt-1">${formatRupiah(st.total)}</div>
-          </button>`;
-      }).join('');
-    }
-
-    function buildHistoryRowsHtml(filtered) {
-      const canDel = canPerform('canDeleteTransaction');
-      return filtered.map(trx => {
-        const m = calculateTrxMetrics(trx);
-        const isCarpetTrx = (trx.items || []).some(isCarpetItem);
-        const vehicleLabel = String(trx.carBrand || '').trim() || (isCarpetTrx ? 'Karpet' : 'Kendaraan');
-        const checked = selectedHistoryIds.includes(trx.id);
-        return `<tr class="hover:bg-indigo-50/30 ${checked ? 'bg-rose-50/40' : ''}">
-          ${canDel ? `<td class="py-2.5 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSelectHistoryItem('${escapeJsAttr(trx.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
-          <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.id)}</div><div class="text-slate-400">${escapeHtml(trx.date)} • ${escapeHtml(trx.time)}</div></td>
-          <td class="py-2.5 px-3.5"><div class="font-bold text-slate-800">${escapeHtml(trx.customer)}</div><div class="text-slate-400">${isCarpetTrx ? `Jenis: ${escapeHtml(vehicleLabel)}` : `${escapeHtml(vehicleLabel)} • ${escapeHtml(formatPlateLabel(trx.plateNumber))}`}</div></td>
-          <td class="py-2.5 px-3.5 space-y-0.5">${trx.items.map(i => { const ws = (i.washerIds||[]).map(id=>appState.employees.find(e=>e.id===id)?.name).filter(Boolean).join(', '); return `<div>${i.qty}x ${escapeHtml(i.name)} ${ws ? `<span class="text-indigo-500 font-semibold">(${escapeHtml(ws)})</span>` : ''}</div>`; }).join('')}</td>
-          <td class="py-2.5 px-3.5"><span class="px-2 py-0.5 rounded-md bg-slate-100 font-bold">${escapeHtml(trx.paymentMethod)}</span></td>
-          <td class="py-2.5 px-3.5 text-right font-extrabold text-indigo-600">${formatRupiah(m.grandTotal)}</td>
-          <td class="py-2.5 px-3.5 text-right"><div class="inline-flex gap-1">
-            <button type="button" onclick="openReceiptModal('${escapeJsAttr(trx.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-600" title="Print">${icon('printer','w-3.5 h-3.5')}</button>
-            ${canPerform('canEditTransaction') ? `<button type="button" onclick="openEditTransactionModal('${escapeJsAttr(trx.id)}')" class="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-500 hover:text-white text-slate-600" title="Edit">${icon('pencil','w-3.5 h-3.5')}</button>` : ''}
-            ${canDel ? `<button type="button" onclick="markDeleted('transactions','${escapeJsAttr(trx.id)}'); appState.transactions=appState.transactions.filter(x=>x.id!=='${escapeJsAttr(trx.id)}'); selectedHistoryIds=selectedHistoryIds.filter(x=>x!=='${escapeJsAttr(trx.id)}'); renderAll(true); showToast('Transaksi dihapus','warning');" class="p-1.5 rounded-lg bg-slate-100 hover:bg-rose-600 hover:text-white text-slate-600" title="Hapus">${icon('trash-2','w-3.5 h-3.5')}</button>` : ''}
-          </div></td>
-        </tr>`;
-      }).join('') || `<tr><td colspan="${canDel ? 7 : 6}" class="py-8 text-center text-slate-400">Tidak ada transaksi.</td></tr>`;
-    }
-
-    function toggleSelectHistoryItem(id, checked) {
-      if (checked) {
-        if (!selectedHistoryIds.includes(id)) selectedHistoryIds.push(id);
-      } else {
-        selectedHistoryIds = selectedHistoryIds.filter(x => x !== id);
-      }
-      renderAll(true);
-    }
-
-    function toggleSelectAllHistory(checked) {
-      const filtered = getFilteredHistoryTransactions(true);
-      if (checked) {
-        selectedHistoryIds = filtered.map(t => t.id);
-      } else {
-        selectedHistoryIds = [];
-      }
-      renderAll(true);
-    }
-
-    function deleteSelectedHistoryTransactions() {
-      if (!selectedHistoryIds.length) return;
-      if (!isOwner()) return showToast('Hanya Owner yang dapat menghapus transaksi.', 'error');
-      const ids = [...selectedHistoryIds];
-      const count = ids.length;
-      openConfirmDeleteModal(
-        `Hapus ${count} Transaksi?`,
-        `Anda akan menghapus ${count} transaksi yang dipilih dari Riwayat Transaksi. Tindakan ini akan disinkronkan ke database.`,
-        () => {
-          const delSet = new Set(ids);
-          ids.forEach(id => markDeleted('transactions', id));
-          appState.transactions = appState.transactions.filter(t => !delSet.has(t.id));
-          selectedHistoryIds = [];
-          renderAll(true);
-          showToast(`${count} transaksi terpilih dihapus (sinkron otomatis).`, 'warning');
-        }
-      );
-    }
-
-    function updateHistoryLiveView() {
-      const baseFiltered = getFilteredHistoryTransactions(false);
-      const filtered = getFilteredHistoryTransactions(true);
-      const cardsEl = document.getElementById('historyPaymentCards');
-      const tbodyEl = document.getElementById('historyTableBody');
-      if (cardsEl) cardsEl.innerHTML = buildHistoryPaymentCardsHtml(baseFiltered);
-      if (tbodyEl) tbodyEl.innerHTML = buildHistoryRowsHtml(filtered);
-      saveAppState(true);
-    }
-
-    function buildHistoryPage() {
-      const range = appState.historyDateRange;
-      const baseFiltered = getFilteredHistoryTransactions(false);
-      const filtered = getFilteredHistoryTransactions(true);
-      const periodDisplay = range.start || range.end ? `${range.start || 'Awal'} s/d ${range.end || 'Sekarang'}` : 'Semua Tanggal';
-      const canDel = canPerform('canDeleteTransaction');
-      const allSelected = canDel && filtered.length > 0 && filtered.every(t => selectedHistoryIds.includes(t.id));
-      return `
-        ${renderDateFilterBar('historyDateRange', periodDisplay)}
-        <div id="historyPaymentCards" class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          ${buildHistoryPaymentCardsHtml(baseFiltered)}
-        </div>
-        <div class="force-light-surface p-3.5 rounded-2xl border shadow-card flex flex-wrap items-center justify-between gap-2.5">
-          <div class="relative w-full sm:w-72">
-            <input id="historySearchInput" type="text" value="${escapeHtml(appState.historySearchQuery)}" oninput="appState.historySearchQuery=this.value; updateHistoryLiveView();" placeholder="Cari Merek Mobil / Pelanggan / Plat..." class="w-full pl-8 pr-3 py-2 rounded-xl text-xs font-semibold" />
-            <span class="text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">${icon('search','w-3.5 h-3.5')}</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            ${canDel && selectedHistoryIds.length > 0 ? `<button type="button" onclick="deleteSelectedHistoryTransactions()" class="px-3.5 py-2 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1.5">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${selectedHistoryIds.length})</span></button>` : ''}
-            <button type="button" onclick="showToast('Simulasi Export Google Sheet (.xlsx) berhasil!')" class="px-3.5 py-2 rounded-xl btn-emerald text-xs font-extrabold flex items-center gap-2">${icon('file-spreadsheet')}<span>Export Google Sheet (.xlsx)</span></button>
-          </div>
-        </div>
-        <div class="force-light-surface rounded-2xl border shadow-card overflow-hidden">
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs min-w-[740px]">
-              <thead class="bg-slate-50/90 border-b border-slate-100 text-xs font-bold uppercase text-slate-400">
-                <tr>
-                  ${canDel ? `<th class="py-2.5 px-3 w-10"><input type="checkbox" ${allSelected ? 'checked' : ''} onchange="toggleSelectAllHistory(this.checked)" title="Pilih Semua" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
-                  <th class="py-2.5 px-3.5">No. Trx & Tanggal</th><th class="py-2.5 px-3.5">Pelanggan & Kendaraan</th><th class="py-2.5 px-3.5">Item & Pencuci</th><th class="py-2.5 px-3.5">Metode</th><th class="py-2.5 px-3.5 text-right">Total</th><th class="py-2.5 px-3.5 text-right">Aksi</th>
-                </tr>
-              </thead>
-              <tbody id="historyTableBody" class="divide-y divide-slate-100">
-                ${buildHistoryRowsHtml(filtered)}
-              </tbody>
-            </table>
-          </div>
-        </div>`;
-    }
-    function openEditTransactionModal(id) {
-      const trx = appState.transactions.find(t => t.id === id); if (!trx) return;
-      editingTrxId = id;
-      document.getElementById('editTrxSubtitle').textContent = `${trx.id} • ${trx.date} ${trx.time}`;
-      document.getElementById('editTrxCustomer').value = trx.customer;
-      document.getElementById('editTrxCarBrand').value = trx.carBrand || '';
-      document.getElementById('editTrxPlate').value = trx.plateNumber || '';
-      document.getElementById('editTrxPayment').value = trx.paymentMethod;
-      openModal('editTransactionModal');
-    }
-    function saveEditedTransaction(e) {
-      e.preventDefault();
-      const trx = appState.transactions.find(t => t.id === editingTrxId); if (!trx) return;
-      trx.customer = document.getElementById('editTrxCustomer').value.trim();
-      trx.carBrand = document.getElementById('editTrxCarBrand').value.trim();
-      trx.plateNumber = formatPlateLabel(document.getElementById('editTrxPlate').value.trim().toUpperCase());
-      trx.paymentMethod = document.getElementById('editTrxPayment').value;
-      closeModal('editTransactionModal'); syncAction(); renderAll(true); showToast(`Transaksi ${trx.id} diperbarui!`);
-    }
-
-    // =========================================================================
-    // 9. SLIP GAJI, LABA RUGI, MAKAN/KASBON, ADMIN & SETTINGS
-    // =========================================================================
-    function buildPayrollPage() {
-      const range = appState.payrollDateRange;
-      const periodDisplay = range.start || range.end ? `${range.start || 'Awal'} s/d ${range.end || 'Sekarang'}` : 'Semua Tanggal';
-      const summaries = appState.employees.map(e => calculateEmployeeSummary(e.id, range));
-      const totalBase = summaries.reduce((s, x) => s + x.totalWashFee + x.fixedSalary, 0);
-      const totalMeal = summaries.reduce((s, x) => s + x.totalMealAdded, 0);
-      const totalKasbon = summaries.reduce((s, x) => s + x.totalKasbon, 0);
-      const totalNet = summaries.reduce((s, x) => s + x.netSalary, 0);
-      return `
-        ${renderDateFilterBar('payrollDateRange', periodDisplay)}
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div class="bg-indigo-50/75 p-4 rounded-2xl border border-indigo-100 shadow-card"><div class="text-xs font-bold text-indigo-500">Fee Cuci (30%) + Gaji Fix</div><div class="text-lg font-extrabold text-slate-900 mt-0.5">${formatRupiah(totalBase)}</div></div>
-          <div class="bg-emerald-50/75 p-4 rounded-2xl border border-emerald-100 shadow-card"><div class="text-xs font-bold text-emerald-600">Tambahan Uang Makan</div><div class="text-lg font-extrabold text-emerald-700 mt-0.5">+${formatRupiah(totalMeal)}</div></div>
-          <div class="bg-rose-50/75 p-4 rounded-2xl border border-rose-100 shadow-card"><div class="text-xs font-bold text-rose-500">Potongan Kasbon</div><div class="text-lg font-extrabold text-rose-600 mt-0.5">-${formatRupiah(totalKasbon)}</div></div>
-          <div class="force-light-surface p-4 rounded-2xl border shadow-card"><div class="text-xs font-bold text-slate-500">Total Gaji Bersih</div><div class="text-lg font-extrabold text-indigo-600 mt-0.5">${formatRupiah(totalNet)}</div></div>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          ${summaries.map(sum => `
-            <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3 text-xs">
-              <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
-                <div><div class="text-sm font-extrabold text-slate-900">${escapeHtml(sum.employee.name)}</div><div class="text-slate-500">${sum.isCarwasher ? `Carwasher • ${sum.jobs.length} layanan` : 'Kasir • Gaji Tetap'}</div></div>
-                <div class="text-sm font-extrabold text-indigo-600">${formatRupiah(sum.netSalary)}</div>
-              </div>
-              <div class="space-y-1">
-                <div class="flex justify-between"><span class="text-slate-500">${sum.isCarwasher ? 'Fee Cuci (30%)' : 'Gaji Pokok'}</span><b>${formatRupiah(sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary)}</b></div>
-                <div class="flex justify-between"><span class="text-slate-500">Tambahan Uang Makan</span><b class="text-emerald-600">+${formatRupiah(sum.totalMealAdded)}</b></div>
-                <div class="flex justify-between"><span class="text-slate-500">Potongan Kasbon</span><b class="text-rose-600">-${formatRupiah(sum.totalKasbon)}</b></div>
-              </div>
-              <div class="grid grid-cols-2 gap-2 pt-1">
-                <button type="button" onclick="openEmployeeDetailModal('${escapeJsAttr(sum.employee.id)}')" class="py-2 rounded-xl bg-white border border-indigo-200/80 text-indigo-700 font-bold hover:bg-indigo-50">Rincian</button>
-                <button type="button" onclick="openSlipPreviewModal('${escapeJsAttr(sum.employee.id)}')" class="py-2 rounded-xl brand-btn font-extrabold">Slip PDF</button>
-              </div>
-            </div>`).join('') || `<div class="md:col-span-2 force-light-surface p-8 rounded-2xl border text-center text-xs text-slate-400">Belum ada data pegawai.</div>`}
-        </div>`;
-    }
-
-    function openEmployeeDetailModal(empId) {
-      activeDetailEmpId = empId;
-      const sum = calculateEmployeeSummary(empId, appState.payrollDateRange);
-      document.getElementById('empDetailModalTitle').textContent = `${sum.employee.name} (${sum.isCarwasher ? 'Carwasher' : 'Kasir'})`;
-      document.getElementById('empDetailSwitcherPills').innerHTML = appState.employees.map(e => `<button type="button" onclick="openEmployeeDetailModal('${escapeJsAttr(e.id)}')" class="px-3 py-1 rounded-xl text-xs font-bold border ${e.id === empId ? 'brand-btn' : 'bg-white border-slate-200 text-slate-600'}">${escapeHtml(e.name)}</button>`).join('');
-      document.getElementById('empDetailModalBody').innerHTML = `
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-100"><div class="text-indigo-500 font-bold">Gaji / Fee</div><div class="font-extrabold text-sm">${formatRupiah(sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary)}</div></div>
-          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100"><div class="text-emerald-600 font-bold">Uang Makan</div><div class="font-extrabold text-sm text-emerald-700">+${formatRupiah(sum.totalMealAdded)}</div></div>
-          <div class="p-3 rounded-xl bg-rose-50 border border-rose-100"><div class="text-rose-500 font-bold">Kasbon</div><div class="font-extrabold text-sm text-rose-600">-${formatRupiah(sum.totalKasbon)}</div></div>
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500 font-bold">Gaji Bersih</div><div class="font-extrabold text-sm text-indigo-600">${formatRupiah(sum.netSalary)}</div></div>
-        </div>
-        ${sum.jobs.length ? `<div class="border border-slate-100 rounded-2xl divide-y divide-slate-100">${sum.jobs.map(j => `<div class="p-3 flex justify-between gap-2"><div><b>${escapeHtml(j.serviceNames)}</b><div class="text-slate-400">${escapeHtml(j.date)} • ${escapeHtml(j.carBrand || j.plateNumber)} (bagi ${j.washerCount})</div></div><b class="text-indigo-600">${formatRupiah(j.share)}</b></div>`).join('')}</div>` : '<div class="p-4 rounded-xl bg-slate-50 text-center text-slate-400">Tidak ada pekerjaan cuci pada periode ini.</div>'}`;
-      openModal('employeeDetailModal');
-    }
-
-    function openSlipPreviewModal(empId) {
-      const sum = calculateEmployeeSummary(empId, appState.payrollDateRange);
-      const base = buildAutoPdfBaseName(sum.employee.name, appState.payrollDateRange.start, appState.payrollDateRange.end);
-      document.getElementById('slipPreviewTitle').textContent = `Slip Gaji — ${sum.employee.name}`;
-      document.getElementById('slipPreviewSubtitle').textContent = `${base}.pdf`;
-      document.getElementById('slipPreviewDocumentBody').innerHTML = `
-        <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
-          <div class="text-center border-b border-slate-100 pb-2"><div class="font-extrabold text-sm">${escapeHtml(appState.settings.appBranding.appName)}</div><div class="text-slate-500">${escapeHtml(appState.settings.appBranding.appSubtitle)}</div></div>
-          <div class="flex justify-between"><span>Nama Karyawan</span><b>${escapeHtml(sum.employee.name)}</b></div>
-          <div class="flex justify-between"><span>${sum.isCarwasher ? 'Fee Cuci (30%)' : 'Gaji Pokok'}</span><b>${formatRupiah(sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary)}</b></div>
-          <div class="flex justify-between"><span>Sisa Uang Makan</span><b class="text-emerald-600">+${formatRupiah(sum.totalMealAdded)}</b></div>
-          <div class="flex justify-between"><span>Potongan Kasbon</span><b class="text-rose-600">-${formatRupiah(sum.totalKasbon)}</b></div>
-          <div class="flex justify-between pt-2 border-t border-slate-200 text-sm font-extrabold"><span>Total Diterima</span><span class="text-indigo-600">${formatRupiah(sum.netSalary)}</span></div>
-        </div>`;
-      openModal('slipPreviewModal');
-    }
-
-    function buildProfitLossPage() {
-      const range = appState.dashboardDateRange;
-      const trxs = appState.transactions.filter(t => isDateInRange(t.date, range));
-      const exps = appState.expenses.filter(e => isDateInRange(e.date, range));
-      const cw = trxs.reduce((s, t) => s + calculateTrxMetrics(t).carwashTotal, 0);
-      const krp = trxs.reduce((s, t) => s + calculateTrxMetrics(t).carpetTotal, 0);
-      const cf = trxs.reduce((s, t) => s + calculateTrxMetrics(t).coffeeTotal, 0);
-      const omzet = cw + krp + cf;
-      const fee30 = trxs.reduce((s, t) => s + calculateTrxMetrics(t).feePool30, 0);
-      const expOps = exps.reduce((s, e) => s + (Number(e.amount) || 0), 0);
-      const mealCost = calcMealExpense(range);
-      const totalBeban = fee30 + expOps + mealCost;
-      const net = omzet - totalBeban;
-      const margin = omzet > 0 ? ((net / omzet) * 100).toFixed(1) : '0.0';
-      const periodDisplay = range.start || range.end ? `${range.start || 'Awal'} s/d ${range.end || 'Sekarang'}` : 'Semua Tanggal';
-      return `
-        ${renderDateFilterBar('dashboardDateRange', periodDisplay)}
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div class="bg-indigo-50/80 p-4 rounded-2xl border border-indigo-100 shadow-card">
-            <div class="font-bold text-indigo-600">Total Pendapatan</div>
-            <div class="text-lg font-extrabold text-slate-900 mt-0.5">${formatRupiah(omzet)}</div>
-          </div>
-          <div class="bg-violet-50/80 p-4 rounded-2xl border border-violet-100 shadow-card">
-            <div class="font-bold text-violet-600">Fee Carwasher (30%)</div>
-            <div class="text-lg font-extrabold text-violet-700 mt-0.5">-${formatRupiah(fee30)}</div>
-          </div>
-          <div class="bg-rose-50/80 p-4 rounded-2xl border border-rose-100 shadow-card">
-            <div class="font-bold text-rose-600">Total Beban (Op + Makan)</div>
-            <div class="text-lg font-extrabold text-rose-700 mt-0.5">-${formatRupiah(expOps + mealCost)}</div>
-          </div>
-          <div class="${net >= 0 ? 'bg-emerald-50/85 border-emerald-200' : 'bg-rose-50/85 border-rose-200'} p-4 rounded-2xl border shadow-card">
-            <div class="font-bold ${net >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${net >= 0 ? 'Laba Bersih' : 'Rugi Bersih'} (${margin}%)</div>
-            <div class="text-lg font-extrabold ${net >= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-0.5">${net < 0 ? '-' : ''}${formatRupiah(Math.abs(net))}</div>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 text-xs">
-          <div class="lg:col-span-5 force-light-surface rounded-2xl border shadow-card p-5 space-y-4">
-            <div class="border-b border-slate-100 pb-3">
-              <h3 class="text-sm font-extrabold text-slate-900">Ringkasan Laba Rugi</h3>
-              <p class="text-slate-500">Perhitungan omzet bersih setelah fee 30%, operasional & uang makan</p>
-            </div>
-            <div class="space-y-2">
-              <div class="font-bold uppercase text-slate-400">Pendapatan</div>
-              <div class="flex justify-between"><span>Omzet Carwash</span><b>${formatRupiah(cw)}</b></div>
-              <div class="flex justify-between"><span>Omzet Cuci Karpet</span><b>${formatRupiah(krp)}</b></div>
-              <div class="flex justify-between"><span>Omzet F&B</span><b>${formatRupiah(cf)}</b></div>
-              <div class="flex justify-between pt-2 border-t border-slate-100 font-extrabold text-sm"><span>Total Pendapatan</span><span class="text-indigo-600">${formatRupiah(omzet)}</span></div>
-            </div>
-            <div class="space-y-2 pt-2">
-              <div class="font-bold uppercase text-slate-400">Beban Operasional & Fee</div>
-              <div class="flex justify-between"><span>Fee Carwasher (30%)</span><b class="text-rose-600">-${formatRupiah(fee30)}</b></div>
-              <div class="flex justify-between"><span>Pengeluaran Operasional (${exps.length} item)</span><b class="text-rose-600">-${formatRupiah(expOps)}</b></div>
-              <div class="flex justify-between"><span>Uang Makan Pegawai</span><b class="text-rose-600">-${formatRupiah(mealCost)}</b></div>
-              <div class="flex justify-between pt-2 border-t border-slate-100 font-extrabold"><span>Total Beban</span><span class="text-rose-600">-${formatRupiah(totalBeban)}</span></div>
-            </div>
-            <div class="p-4 rounded-2xl ${net >= 0 ? 'bg-emerald-50 border border-emerald-200' : 'bg-rose-50 border border-rose-200'} flex justify-between items-center text-base font-extrabold">
-              <span>${net >= 0 ? 'Laba Bersih' : 'Rugi Bersih'}</span>
-              <span class="${net >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${net < 0 ? '-' : ''}${formatRupiah(Math.abs(net))}</span>
-            </div>
-          </div>
-          <div class="lg:col-span-7 force-light-surface rounded-2xl border shadow-card p-5 space-y-3.5">
-            <div class="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-extrabold text-slate-900">Kelola Pengeluaran Operasional</h3>
-                <p class="text-slate-500">Tambah atau hapus biaya operasional langsung dari halaman Laba Rugi</p>
-              </div>
-              ${isOwner() && (selectedBulkIds.expenses || []).length > 0 ? `<button type="button" onclick="deleteBulkSelected('expenses', 'pengeluaran')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${selectedBulkIds.expenses.length})</span></button>` : ''}
-            </div>
-            <form onsubmit="addProfitLossExpense(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
-              <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="plExpDate" type="date" value="${getSystemDateStr()}" required class="w-full px-2.5 py-2 rounded-xl font-bold" /></div>
-              <div><label class="block font-bold text-slate-600 mb-1">Keterangan</label><input id="plExpTitle" type="text" required placeholder="Cth: Sabun Salju" class="w-full px-2.5 py-2 rounded-xl font-semibold" /></div>
-              <div><label class="block font-bold text-slate-600 mb-1">Nominal (Rp)</label><input id="plExpAmount" type="number" min="1" required placeholder="50000" class="w-full px-2.5 py-2 rounded-xl font-extrabold" /></div>
-              <button type="submit" class="py-2 px-3 rounded-xl btn-rose font-extrabold">+ Tambah</button>
-            </form>
-            <div class="overflow-x-auto border border-slate-100 rounded-2xl">
-              <table class="w-full text-left">
-                <thead class="bg-slate-50 text-slate-500 font-bold">
-                  <tr>
-                    ${isOwner() ? `<th class="py-2.5 px-3 w-10"><input type="checkbox" ${exps.length > 0 && exps.every(e => (selectedBulkIds.expenses || []).includes(e.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('expenses', ${escapeHtml(JSON.stringify(exps.map(e => e.id)))}, this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
-                    <th class="py-2.5 px-3">Tanggal</th><th class="py-2.5 px-3">Keterangan</th><th class="py-2.5 px-3 text-right">Nominal</th><th class="py-2.5 px-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${exps.length === 0 ? `<tr><td colspan="${isOwner() ? 5 : 4}" class="py-6 text-center text-slate-400">Belum ada pengeluaran pada periode ini.</td></tr>` : exps.map(ex => {
-                    const checked = (selectedBulkIds.expenses || []).includes(ex.id);
-                    return `
-                    <tr class="${checked ? 'bg-rose-50/40' : ''}">
-                      ${isOwner() ? `<td class="py-2.5 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('expenses', '${escapeJsAttr(ex.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
-                      <td class="py-2.5 px-3">${escapeHtml(ex.date)}</td>
-                      <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(ex.title)}</td>
-                      <td class="py-2.5 px-3 text-right font-extrabold text-rose-600">${formatRupiah(ex.amount)}</td>
-                      <td class="py-2.5 px-3 text-right"><button type="button" onclick="markDeleted('expenses','${escapeJsAttr(ex.id)}'); appState.expenses=appState.expenses.filter(x=>x.id!=='${escapeJsAttr(ex.id)}'); renderAll(true); showToast('Pengeluaran dihapus','warning');" class="text-rose-600 font-bold hover:underline">Hapus</button></td>
-                    </tr>`;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>`;
-    }
-
-    function addProfitLossExpense(e) {
-      e.preventDefault();
-      appState.expenses.unshift({
-        id: 'EXP-' + Date.now(),
-        date: document.getElementById('plExpDate').value,
-        title: document.getElementById('plExpTitle').value.trim(),
-        category: 'Operasional',
-        amount: Number(document.getElementById('plExpAmount').value) || 0,
-      });
-      syncAction();
-      renderAll(true);
-      showToast('Pengeluaran berhasil ditambahkan!');
-    }
-
-    function buildMealKasbonPage() {
-      const stdMeal = Number(appState.settings.standardDailyMeal) || 15000;
-      const empOpts = appState.employees.map(e => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)} (${e.roleType})</option>`).join('');
-      const mealTotal = appState.mealLogs.reduce((s, m) => s + stdMeal, 0);
-      const kasbonTotal = appState.kasbonLogs.reduce((s, k) => s + (Number(k.amount) || 0), 0);
-      const ownerMode = isOwner();
-      const mealSel = selectedBulkIds.mealLogs || [];
-      const kasbonSel = selectedBulkIds.kasbonLogs || [];
-      return `
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div class="bg-amber-50/80 p-3.5 rounded-2xl border border-amber-100 shadow-card">
-            <div class="font-bold text-amber-700">Total Beban Uang Makan</div>
-            <div class="text-base font-extrabold text-slate-900 mt-0.5">${formatRupiah(mealTotal)}</div>
-          </div>
-          <div class="bg-rose-50/80 p-3.5 rounded-2xl border border-rose-100 shadow-card">
-            <div class="font-bold text-rose-600">Total Kasbon Pegawai</div>
-            <div class="text-base font-extrabold text-rose-700 mt-0.5">${formatRupiah(kasbonTotal)}</div>
-          </div>
-          <div class="bg-indigo-50/80 p-3.5 rounded-2xl border border-indigo-100 shadow-card">
-            <div class="font-bold text-indigo-600">Standar Uang Makan / Hari</div>
-            <div class="text-base font-extrabold text-indigo-700 mt-0.5">${formatRupiah(stdMeal)}</div>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-sm font-extrabold text-slate-900">Uang Makan Harian (Std ${formatRupiah(stdMeal)})</h3>
-              <div class="flex items-center gap-1.5">
-                <input id="mkBulkMealDate" type="date" value="${getSystemDateStr()}" class="px-2 py-1 rounded-lg text-xs font-bold" />
-                <button type="button" onclick="addBulkMealAllowance()" class="px-2.5 py-1.5 rounded-lg btn-amber text-xs font-extrabold">+ Massal</button>
-              </div>
-            </div>
-            <form onsubmit="appState.mealLogs.unshift({id:'ML-'+Date.now(),employeeId:document.getElementById('mlEmp').value,date:document.getElementById('mlDate').value,amountTaken:Number(document.getElementById('mlTaken').value)||0}); syncAction(); renderAll(true); showToast('Uang makan dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <select id="mlEmp" class="px-2.5 py-2 rounded-xl font-bold">${empOpts}</select>
-              <input id="mlDate" type="date" value="${getSystemDateStr()}" required class="px-2.5 py-2 rounded-xl font-bold" />
-              <input id="mlTaken" type="number" min="0" step="1000" value="0" class="px-2.5 py-2 rounded-xl font-bold" />
-              <button type="submit" class="sm:col-span-3 py-2 rounded-xl brand-btn font-extrabold">+ Catat Uang Makan</button>
-            </form>
-            ${ownerMode && appState.mealLogs.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.mealLogs.every(m => mealSel.includes(m.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('mealLogs', ${escapeHtml(JSON.stringify(appState.mealLogs.map(m => m.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.mealLogs.length})</span></label>${mealSel.length > 0 ? `<button type="button" onclick="deleteBulkSelected('mealLogs', 'uang makan')" class="px-2.5 py-1 rounded-lg btn-rose font-extrabold">Hapus Terpilih (${mealSel.length})</button>` : ''}</div>` : ''}
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.mealLogs.map(m => { const name = appState.employees.find(e=>e.id===m.employeeId)?.name || 'Pegawai'; const add = Math.max(0, stdMeal - (Number(m.amountTaken)||0)); const checked = mealSel.includes(m.id); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}"><div class="flex items-center gap-2">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('mealLogs', '${escapeJsAttr(m.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<div><b>${escapeHtml(name)}</b> • ${escapeHtml(m.date)}<div class="text-slate-500">Diambil: ${formatRupiah(m.amountTaken)} • Masuk gaji: <b class="text-emerald-600">+${formatRupiah(add)}</b></div></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('MEAL','${escapeJsAttr(m.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
-          </div>
-          <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
-            <h3 class="text-sm font-extrabold text-slate-900">Catatan Kasbon Pegawai</h3>
-            <form onsubmit="appState.kasbonLogs.unshift({id:'KB-'+Date.now(),employeeId:document.getElementById('kbEmp').value,date:document.getElementById('kbDate').value,amount:Number(document.getElementById('kbAmt').value)||0}); syncAction(); renderAll(true); showToast('Kasbon dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <select id="kbEmp" class="px-2.5 py-2 rounded-xl font-bold">${empOpts}</select>
-              <input id="kbDate" type="date" value="${getSystemDateStr()}" required class="px-2.5 py-2 rounded-xl font-bold" />
-              <input id="kbAmt" type="number" min="1000" step="1000" placeholder="Nominal" required class="px-2.5 py-2 rounded-xl font-bold" />
-              <button type="submit" class="sm:col-span-3 py-2 rounded-xl btn-rose font-extrabold">+ Catat Kasbon</button>
-            </form>
-            ${ownerMode && appState.kasbonLogs.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.kasbonLogs.every(k => kasbonSel.includes(k.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('kasbonLogs', ${escapeHtml(JSON.stringify(appState.kasbonLogs.map(k => k.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.kasbonLogs.length})</span></label>${kasbonSel.length > 0 ? `<button type="button" onclick="deleteBulkSelected('kasbonLogs', 'kasbon')" class="px-2.5 py-1 rounded-lg btn-rose font-extrabold">Hapus Terpilih (${kasbonSel.length})</button>` : ''}</div>` : ''}
-            <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.kasbonLogs.map(k => { const name = appState.employees.find(e=>e.id===k.employeeId)?.name || 'Pegawai'; const checked = kasbonSel.includes(k.id); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}"><div class="flex items-center gap-2">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('kasbonLogs', '${escapeJsAttr(k.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<div><b>${escapeHtml(name)}</b> • ${escapeHtml(k.date)}<div class="text-rose-600 font-extrabold">-${formatRupiah(k.amount)}</div></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('KASBON','${escapeJsAttr(k.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('kasbonLogs','${escapeJsAttr(k.id)}'); appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
-          </div>
-        </div>`;
-    }
-
-    function addBulkMealAllowance() {
-      const date = document.getElementById('mkBulkMealDate')?.value || getSystemDateStr();
-      const stdMeal = Number(appState.settings.standardDailyMeal) || 15000;
-      const eligible = appState.employees.filter(e => e.getsMealAllowance);
-      if (!eligible.length) return showToast('Tidak ada pegawai dengan status uang makan aktif.', 'warning');
-      let added = 0;
-      eligible.forEach(emp => {
-        const exists = appState.mealLogs.some(m => m.employeeId === emp.id && m.date === date);
-        if (!exists) {
-          appState.mealLogs.unshift({ id: `ML-${Date.now()}-${emp.id}`, date, employeeId: emp.id, amountTaken: stdMeal });
-          added++;
-        }
-      });
-      if (added > 0) syncAction();
-      renderAll(true);
-      showToast(added > 0 ? `${added} uang makan massal ditambahkan untuk ${date}` : `Semua pegawai sudah tercatat pada ${date}`);
-    }
-
-    function openEditFinanceModal(type, id) {
-      editingFinanceLog = { type, id };
-      const list = type === 'MEAL' ? appState.mealLogs : appState.kasbonLogs;
-      const item = list.find(x => x.id === id);
-      if (!item) return;
-      document.getElementById('editFinanceModalTitle').textContent = type === 'MEAL' ? 'Edit Uang Makan' : 'Edit Kasbon';
-      document.getElementById('editFinAmountLabel').textContent = type === 'MEAL' ? 'Nominal Diambil (Rp)' : 'Nominal Kasbon (Rp)';
-      document.getElementById('editFinEmp').innerHTML = appState.employees.map(e => `<option value="${escapeHtml(e.id)}" ${e.id === item.employeeId ? 'selected' : ''}>${escapeHtml(e.name)} (${e.roleType})</option>`).join('');
-      document.getElementById('editFinDate').value = item.date;
-      document.getElementById('editFinAmount').value = type === 'MEAL' ? (Number(item.amountTaken) || 0) : (Number(item.amount) || 0);
-      openModal('editFinanceLogModal');
-    }
-
-    function saveEditedFinanceLog(e) {
-      e.preventDefault();
-      const { type, id } = editingFinanceLog;
-      const list = type === 'MEAL' ? appState.mealLogs : appState.kasbonLogs;
-      const item = list.find(x => x.id === id);
-      if (!item) return;
-      item.employeeId = document.getElementById('editFinEmp').value;
-      item.date = document.getElementById('editFinDate').value;
-      const amt = Math.max(0, Number(document.getElementById('editFinAmount').value) || 0);
-      if (type === 'MEAL') item.amountTaken = amt;
-      else item.amount = amt;
-      closeModal('editFinanceLogModal');
-      syncAction();
-      renderAll(true);
-      showToast(type === 'MEAL' ? 'Uang makan diperbarui!' : 'Kasbon diperbarui!');
-    }
-
-    function buildAdminEmployeesPage() {
-      const ownerMode = isOwner();
-      const selIds = selectedBulkIds.employees || [];
-      return `
-        <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-          <form onsubmit="const r=document.getElementById('newEmpRole').value; const newEmp={id:'emp-'+Date.now(),name:document.getElementById('newEmpName').value.trim(),roleType:r,role:r==='KASIR'?'Kasir':'Carwasher',fixedSalary:r==='KASIR'?1500000:0,getsMealAllowance:true}; appState.employees.push(newEmp); syncAction(); renderAll(true); showToast('Pegawai ditambahkan (belum masuk ke database)'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <input id="newEmpName" type="text" required placeholder="Nama pegawai baru" class="px-3 py-2 rounded-xl font-bold" />
-            <select id="newEmpRole" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASHER">Carwasher (Fee 30%)</option><option value="KASIR">Kasir (Gaji Tetap)</option></select>
-            <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah Pegawai</button>
-          </form>
-          ${ownerMode && appState.employees.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.employees.every(e => selIds.includes(e.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('employees', ${escapeHtml(JSON.stringify(appState.employees.map(e => e.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.employees.length})</span></label>${selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('employees', 'pegawai')" class="px-3 py-1.5 rounded-xl btn-rose font-extrabold">Hapus Terpilih (${selIds.length})</button>` : ''}</div>` : ''}
-          <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">
-            ${appState.employees.map(e => {
-              const checked = selIds.includes(e.id);
-              return `
-              <div class="p-3.5 flex flex-wrap justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}">
-                <div class="flex items-center gap-2.5">
-                  ${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('employees', '${escapeJsAttr(e.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}
-                  <div>
-                    <b class="text-sm text-slate-900">${escapeHtml(e.name)}</b>
-                    <div class="text-slate-500">${e.roleType === 'KASIR' ? `Kasir • Gaji Fix: <b>${formatRupiah(e.fixedSalary)}</b>` : 'Carwasher • Fee 30%'} • Uang Makan: ${e.getsMealAllowance ? 'Aktif' : 'Nonaktif'}</div>
-                  </div>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <select onchange="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.roleType=this.value; x.role=this.value==='KASIR'?'Kasir':'Carwasher'; if(this.value==='KASIR'&&!x.fixedSalary)x.fixedSalary=1500000; if(this.value==='CARWASHER')x.fixedSalary=0; syncAction(); renderAll(true);" class="px-2.5 py-1.5 rounded-xl border border-slate-200 font-bold">
-                    <option value="CARWASHER" ${e.roleType === 'CARWASHER' ? 'selected' : ''}>Carwasher</option>
-                    <option value="KASIR" ${e.roleType === 'KASIR' ? 'selected' : ''}>Kasir</option>
-                  </select>
-                  ${e.roleType === 'KASIR' ? `<input type="number" min="0" step="50000" value="${Number(e.fixedSalary) || 0}" onchange="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.fixedSalary=Number(this.value)||0; syncAction(); renderAll(true);" class="w-28 px-2.5 py-1.5 rounded-xl border border-slate-200 text-right font-extrabold" title="Gaji Fix Bulanan" />` : ''}
-                  <button type="button" onclick="const x=appState.employees.find(i=>i.id==='${escapeJsAttr(e.id)}'); x.getsMealAllowance=!x.getsMealAllowance; syncAction(); renderAll(true);" class="px-3 py-1.5 rounded-xl font-extrabold ${e.getsMealAllowance ? 'bg-emerald-500 hover:bg-emerald-600 text-white border border-emerald-600' : 'bg-rose-500 hover:bg-rose-600 text-white border border-rose-600'}">Uang Makan</button>
-                  <button type="button" onclick="markDeleted('employees','${escapeJsAttr(e.id)}'); appState.employees=appState.employees.filter(i=>i.id!=='${escapeJsAttr(e.id)}'); renderAll(true);" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>
-                </div>
-              </div>`;
-            }).join('') || '<div class="p-6 text-center text-slate-400">Belum ada pegawai.</div>'}
-          </div>
-        </div>`;
-    }
-
-    function buildAdminCatalogPage() {
-      const ownerMode = isOwner();
-      const selIds = selectedBulkIds.catalog || [];
-      return `
-        <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-          <form onsubmit="const newItem={id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}; appState.catalog.push(newItem); syncAction(); renderAll(true); showToast('Item ditambahkan (belum masuk ke database)'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-            <input id="newCatName" type="text" required placeholder="Nama layanan / menu" class="px-3 py-2 rounded-xl font-bold" />
-            <select id="newCatType" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASH">Mobil</option><option value="MOTOR">Motor</option><option value="FnB">F&B</option><option value="LAINNYA">Lainnya</option></select>
-            <input id="newCatPrice" type="number" min="0" step="1000" required placeholder="Harga" class="px-3 py-2 rounded-xl font-bold" />
-            <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah Item</button>
-          </form>
-          ${ownerMode && appState.catalog.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.catalog.every(c => selIds.includes(c.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('catalog', ${escapeHtml(JSON.stringify(appState.catalog.map(c => c.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.catalog.length})</span></label>${selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('catalog', 'item katalog')" class="px-3 py-1.5 rounded-xl btn-rose font-extrabold">Hapus Terpilih (${selIds.length})</button>` : ''}</div>` : ''}
-          <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">
-            ${appState.catalog.map(c => { const checked = selIds.includes(c.id); return `<div class="p-3.5 flex flex-wrap justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}"><div class="flex items-center gap-2.5">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('catalog', '${escapeJsAttr(c.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<div><b class="text-sm text-slate-900">${escapeHtml(c.name)}</b><div class="text-slate-500">${c.category}${c.allowCustomPrice ? ' • Harga Custom' : ''}</div></div></div><div class="flex items-center gap-2"><b class="text-indigo-600">${formatRupiah(c.price)}</b><button type="button" onclick="openEditCatalogModal('${escapeJsAttr(c.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('catalog','${escapeJsAttr(c.id)}'); appState.catalog=appState.catalog.filter(i=>i.id!=='${escapeJsAttr(c.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}
-          </div>
-        </div>`;
-    }
-    function openEditCatalogModal(id) {
-      const c = appState.catalog.find(x => x.id === id); if (!c) return;
-      editingCatalogId = id;
-      document.getElementById('editCatName').value = c.name;
-      document.getElementById('editCatCategory').value = c.category;
-      document.getElementById('editCatPrice').value = c.price;
-      document.getElementById('editCatCustomPrice').checked = Boolean(c.allowCustomPrice);
-      openModal('editCatalogModal');
-    }
-    function saveEditedCatalogItem(e) {
-      e.preventDefault();
-      const c = appState.catalog.find(x => x.id === editingCatalogId); if (!c) return;
-      c.name = document.getElementById('editCatName').value.trim();
-      c.category = document.getElementById('editCatCategory').value;
-      c.price = Number(document.getElementById('editCatPrice').value) || 0;
-      c.allowCustomPrice = document.getElementById('editCatCustomPrice').checked;
-      closeModal('editCatalogModal'); syncAction(); renderAll(true); showToast('Item katalog diperbarui!');
-    }
-
-    function buildAdminUsersPage() {
-      const cur = getCurrentUser();
-      const ownerMode = isOwner();
-      const deletableIds = appState.users.filter(u => !cur || cur.id !== u.id).map(u => u.id);
-      const selIds = selectedBulkIds.users || [];
-      return `
-        <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-          <div>
-            <h3 class="text-sm font-extrabold text-slate-900">Manajemen Akun Login (Owner & Kasir)</h3>
-            <p class="text-slate-500">Tambah akun, ubah password, atau hapus akun selain yang sedang login.</p>
-          </div>
-          <form onsubmit="addUserAccount(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-            <input id="admUsrName" type="text" required placeholder="Nama Lengkap" class="px-3 py-2 rounded-xl font-bold" />
-            <input id="admUsrUsername" type="text" required placeholder="Username login" class="px-3 py-2 rounded-xl font-bold" />
-            <input id="admUsrPassword" type="text" required value="1234" placeholder="Password" class="px-3 py-2 rounded-xl font-bold" />
-            <select id="admUsrRole" class="px-3 py-2 rounded-xl font-bold"><option value="KASIR">KASIR (Terbatas)</option><option value="OWNER">OWNER (Full Akses)</option></select>
-            <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah User</button>
-          </form>
-          ${ownerMode && deletableIds.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${deletableIds.every(id => selIds.includes(id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('users', ${escapeHtml(JSON.stringify(deletableIds))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${deletableIds.length})</span></label>${selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('users', 'user')" class="px-3 py-1.5 rounded-xl btn-rose font-extrabold">Hapus Terpilih (${selIds.length})</button>` : ''}</div>` : ''}
-          <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">
-            ${appState.users.map(u => {
-              const isSelf = cur && cur.id === u.id;
-              const checked = selIds.includes(u.id);
-              return `
-                <div class="p-3.5 flex flex-wrap justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}">
-                  <div class="flex items-center gap-2.5">
-                    ${ownerMode && !isSelf ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('users', '${escapeJsAttr(u.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}
-                    <div>
-                      <b class="text-sm text-slate-900">${escapeHtml(u.name)}</b> <span class="text-slate-500">(@${escapeHtml(u.username)})</span>
-                      ${isSelf ? '<span class="ml-1.5 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold">Sedang Login</span>' : ''}
-                      <div class="text-slate-500">${escapeHtml(u.position)} • <span class="font-bold text-indigo-600">${escapeHtml(u.role)}</span></div>
-                    </div>
-                  </div>
-                  <div class="flex items-center gap-2">
-                    <span class="text-slate-500 font-bold">Password:</span>
-                    <input type="text" value="${escapeHtml(u.password)}" onchange="const t=appState.users.find(x=>x.id==='${escapeJsAttr(u.id)}'); if(t){t.password=this.value.trim()||'1234'; syncAction(); showToast('Password diperbarui');}" class="w-24 px-2.5 py-1.5 rounded-xl border border-slate-200 font-bold" />
-                    ${!isSelf ? `<button type="button" onclick="markDeleted('users','${escapeJsAttr(u.id)}'); appState.users=appState.users.filter(x=>x.id!=='${escapeJsAttr(u.id)}'); renderAll(true); showToast('User dihapus','warning');" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>` : ''}
-                  </div>
-                </div>`;
-            }).join('')}
-          </div>
-        </div>`;
-    }
-
-    function addUserAccount(e) {
-      e.preventDefault();
-      const name = document.getElementById('admUsrName').value.trim();
-      const username = document.getElementById('admUsrUsername').value.trim().toLowerCase();
-      const password = String(document.getElementById('admUsrPassword').value || '').trim() || '1234';
-      const role = document.getElementById('admUsrRole').value;
-      if (appState.users.some(u => String(u.username || '').trim().toLowerCase() === username)) {
-        return showToast('Username sudah digunakan!', 'error');
-      }
-      const newUser = { id: 'usr-' + Date.now(), name, username, password, role, position: role === 'OWNER' ? 'Owner' : 'Kasir' };
-      appState.users.push(newUser);
-      syncAction();
-      renderAll(true);
-      showToast(`Akun @${username} berhasil ditambahkan (belum masuk ke database)!`);
+      win.focus();
+      setTimeout(() => { win.print(); }, 250);
     }
 
     function buildSettingsPage() {
-      if (!isOwner()) {
-        return `<div class="force-light-surface p-8 rounded-2xl border shadow-card text-center text-xs text-slate-500">Hanya akun <b>Owner</b> yang dapat membuka Pengaturan Sistem.</div>`;
-      }
-      const settings = appState.settings || {};
-      const branding = settings.appBranding || { appName: 'Ombak POS', appSubtitle: 'Carwash & Coffee' };
-      const rcpt = settings.receipt || { storeName: 'Ombak POS & Carwash', address: 'Jl. Sudirman No. 88, Pekanbaru', phone: '0812-3456-7890', footer: 'Terima kasih atas kunjungan Anda!', paperSize: '58mm' };
-      const printer = settings.printer || { connection: 'BROWSER', paperSize: rcpt.paperSize || '58mm', autoPrint: false, copies: 1 };
-      const stdMeal = Number(settings.standardDailyMeal) || 15000;
-      const feePct = Number(settings.washerFeePercent) || 30;
-      const sheetUrl = settings.googleSheetUrl || '';
+      const branding = appState.settings.appBranding || {};
+      const receipt = appState.settings.receipt || {};
+      const printer = appState.settings.printer || {};
+      const sheetUrl = appState.settings.googleSheetUrl || '';
+      const isBtConnected = Boolean(printer.connected && thermalBluetoothCharacteristic);
+      const btName = thermalBluetoothDevice?.name || 'Printer Thermal BT';
+
       return `
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
-            <h3 class="text-sm font-extrabold text-slate-900">Identitas Aplikasi & Pengaturan Gaji</h3>
-            <form onsubmit="saveAppBrandingSettings(event)" class="space-y-3">
-              <div>
-                <label class="block font-bold text-slate-600 mb-1">Nama Aplikasi</label>
-                <input id="setAppName" type="text" required value="${escapeHtml(branding.appName)}" class="w-full px-3 py-2 rounded-xl font-bold" />
-              </div>
-              <div>
-                <label class="block font-bold text-slate-600 mb-1">Subjudul / Tagline</label>
-                <input id="setAppSubtitle" type="text" required value="${escapeHtml(branding.appSubtitle)}" class="w-full px-3 py-2 rounded-xl font-semibold" />
+          <div class="space-y-4">
+            <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
+              <h3 class="text-sm font-extrabold text-slate-900">Profil Toko & Pengaturan Struk</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">Nama Aplikasi</label>
+                  <input type="text" value="${escapeHtml(branding.appName || 'Ombak POS')}" onchange="appState.settings.appBranding.appName=this.value.trim()||'Ombak POS'; syncAction(); renderAll(true);" class="w-full px-3 py-2 rounded-xl font-bold" />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">Subjudul</label>
+                  <input type="text" value="${escapeHtml(branding.appSubtitle || '')}" onchange="appState.settings.appBranding.appSubtitle=this.value.trim(); syncAction(); renderAll(true);" class="w-full px-3 py-2 rounded-xl font-semibold" />
+                </div>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block font-bold text-slate-600 mb-1">Standar Uang Makan (Rp/hari)</label>
-                  <input id="setStdMeal" type="number" min="0" step="1000" required value="${stdMeal}" class="w-full px-3 py-2 rounded-xl font-extrabold text-indigo-600" />
+                  <label class="block font-bold text-slate-600 mb-1">Nama Toko di Struk</label>
+                  <input type="text" value="${escapeHtml(receipt.storeName || '')}" onchange="appState.settings.receipt.storeName=this.value.trim(); syncAction();" class="w-full px-3 py-2 rounded-xl font-semibold" />
                 </div>
                 <div>
-                  <label class="block font-bold text-slate-600 mb-1">Fee Carwasher (%)</label>
-                  <input id="setFeePct" type="number" min="1" max="100" required value="${feePct}" class="w-full px-3 py-2 rounded-xl font-extrabold text-violet-600" />
+                  <label class="block font-bold text-slate-600 mb-1">No. HP / WhatsApp Toko</label>
+                  <input type="text" value="${escapeHtml(receipt.phone || '')}" onchange="appState.settings.receipt.phone=this.value.trim(); syncAction();" placeholder="0812-xxxx-xxxx" class="w-full px-3 py-2 rounded-xl font-semibold" />
                 </div>
-              </div>
-              <button type="submit" class="w-full py-2.5 rounded-xl brand-btn font-extrabold">Simpan Identitas & Gaji</button>
-            </form>
-          </div>
-          <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
-            <h3 class="text-sm font-extrabold text-slate-900">Profil Toko & Pengaturan Struk</h3>
-            <form onsubmit="saveReceiptSettings(event)" class="space-y-2.5">
-              <div>
-                <label class="block font-bold text-slate-600 mb-1">Nama Toko di Struk</label>
-                <input id="setRcptStore" type="text" required value="${escapeHtml(rcpt.storeName)}" class="w-full px-3 py-2 rounded-xl font-bold" />
               </div>
               <div>
                 <label class="block font-bold text-slate-600 mb-1">Alamat Toko</label>
-                <input id="setRcptAddr" type="text" required value="${escapeHtml(rcpt.address)}" class="w-full px-3 py-2 rounded-xl font-semibold" />
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">No. Telepon / WA</label>
-                  <input id="setRcptPhone" type="text" value="${escapeHtml(rcpt.phone)}" class="w-full px-3 py-2 rounded-xl font-semibold" />
-                </div>
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Ukuran Kertas Printer</label>
-                  <select id="setRcptPaper" class="w-full px-3 py-2 rounded-xl font-bold">
-                    <option value="58mm" ${rcpt.paperSize === '58mm' ? 'selected' : ''}>Thermal 58mm</option>
-                    <option value="80mm" ${rcpt.paperSize === '80mm' ? 'selected' : ''}>Thermal 80mm</option>
-                  </select>
-                </div>
+                <input type="text" value="${escapeHtml(receipt.address || '')}" onchange="appState.settings.receipt.address=this.value.trim(); syncAction();" class="w-full px-3 py-2 rounded-xl font-semibold" />
               </div>
               <div>
-                <label class="block font-bold text-slate-600 mb-1">Pesan Footer Struk</label>
-                <input id="setRcptFooter" type="text" value="${escapeHtml(rcpt.footer)}" class="w-full px-3 py-2 rounded-xl font-semibold" />
+                <label class="block font-bold text-slate-600 mb-1">Footer Struk</label>
+                <input type="text" value="${escapeHtml(receipt.footer || '')}" onchange="appState.settings.receipt.footer=this.value.trim(); syncAction();" class="w-full px-3 py-2 rounded-xl font-semibold" />
               </div>
-              <button type="submit" class="w-full py-2.5 rounded-xl brand-btn font-extrabold">Simpan Pengaturan Struk</button>
-            </form>
-          </div>
-          <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-sm font-extrabold text-slate-900">Pengaturan Printer Thermal</h3>
-              <span id="prnConnStatusBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold ${printer.connected ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${printer.connected ? '● Terhubung' : '○ Belum Dicek'}</span>
             </div>
-            <form onsubmit="savePrinterSettings(event)" class="space-y-3">
+
+            <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
+              <h3 class="text-sm font-extrabold text-slate-900">Pengaturan Gaji, Fee & Uang Makan</h3>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block font-bold text-slate-600 mb-1">Koneksi Printer</label>
-                  <select id="setPrnConn" class="w-full px-3 py-2 rounded-xl font-bold">
-                    <option value="BROWSER" ${printer.connection === 'BROWSER' ? 'selected' : ''}>Print Browser (Standar)</option>
-                    <option value="BLUETOOTH" ${printer.connection === 'BLUETOOTH' ? 'selected' : ''}>Bluetooth Thermal (ESC/POS)</option>
-                    <option value="USB" ${printer.connection === 'USB' ? 'selected' : ''}>USB / Kabel Thermal</option>
-                  </select>
+                  <label class="block font-bold text-slate-600 mb-1">Fee Carwasher (%)</label>
+                  <input type="number" min="0" max="100" value="${Number(appState.settings.washerFeePercent) || 30}" onchange="appState.settings.washerFeePercent=Math.min(100,Math.max(0,Number(this.value)||0)); syncAction();" class="w-full px-3 py-2 rounded-xl font-extrabold text-indigo-700" />
+                  <p class="text-[11px] text-slate-500 mt-1">Persentase komisi dari layanan cuci.</p>
                 </div>
                 <div>
-                  <label class="block font-bold text-slate-600 mb-1">Lebar Kertas</label>
-                  <select id="setPrnPaper" class="w-full px-3 py-2 rounded-xl font-bold">
-                    <option value="58mm" ${printer.paperSize === '58mm' ? 'selected' : ''}>Thermal 58mm</option>
-                    <option value="80mm" ${printer.paperSize === '80mm' ? 'selected' : ''}>Thermal 80mm</option>
-                  </select>
+                  <label class="block font-bold text-slate-600 mb-1">Uang Makan Standar / Hari (Rp)</label>
+                  <input type="number" min="0" step="1000" value="${Number(appState.settings.standardDailyMeal) || 15000}" onchange="appState.settings.standardDailyMeal=Math.max(0,Number(this.value)||0); syncAction();" class="w-full px-3 py-2 rounded-xl font-extrabold text-emerald-700" />
+                  <p class="text-[11px] text-slate-500 mt-1">Acuan otomatis di Slip Gaji & Laba Rugi.</p>
                 </div>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
-                <div>
-                  <label class="block font-bold text-slate-600 mb-1">Jumlah Salinan (Copies)</label>
-                  <input id="setPrnCopies" type="number" min="1" max="5" value="${Number(printer.copies) || 1}" class="w-full px-3 py-2 rounded-xl font-extrabold" />
-                </div>
-                <label class="flex items-center justify-between p-2.5 rounded-xl bg-white/80 border border-indigo-100 cursor-pointer mt-4 sm:mt-5">
-                  <span class="font-bold text-slate-700">Auto-Print Checkout</span>
-                  <input id="setPrnAuto" type="checkbox" ${printer.autoPrint ? 'checked' : ''} class="w-4 h-4 accent-indigo-600" />
-                </label>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button type="submit" class="flex-1 py-2.5 rounded-xl brand-btn font-extrabold">Simpan Printer</button>
-                <button type="button" onclick="testPrinterConnection()" class="px-4 py-2.5 rounded-xl btn-emerald font-extrabold flex items-center gap-1.5">${icon('check-circle-2','w-3.5 h-3.5')}<span>Tes Koneksi</span></button>
-                <button type="button" onclick="testPrintThermalSample()" class="px-4 py-2.5 rounded-xl bg-white border border-indigo-200 text-indigo-700 font-extrabold hover:bg-indigo-50 flex items-center gap-1.5">${icon('printer','w-3.5 h-3.5')}<span>Tes Cetak</span></button>
-              </div>
-              <div id="printerTroubleshootBox" class="hidden p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1.5 leading-relaxed">
-                <div class="font-extrabold">Petunjuk Jika Gagal Terhubung:</div>
-                <ul class="list-disc pl-4 space-y-1">
-                  <li>Pastikan printer thermal dalam keadaan <b>ON</b> dan kertas sudah terpasang.</li>
-                  <li>Untuk <b>Bluetooth Thermal</b>: aktifkan Bluetooth di perangkat, gunakan browser <b>Google Chrome / Edge</b> di HTTPS atau localhost, lalu pasangkan (<i>pair</i>) printer terlebih dahulu di pengaturan Bluetooth HP/Laptop.</li>
-                  <li>Untuk <b>USB / Kabel</b>: pastikan driver printer thermal sudah terinstal di Windows/Mac.</li>
-                  <li>Jika Bluetooth tetap ditolak browser, ubah pilihan ke <b>Print Browser (Standar)</b> lalu pilih nama printer thermal Anda di dialog cetak sistem.</li>
-                </ul>
-              </div>
-            </form>
-          </div>
-          <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
-            <h3 class="text-sm font-extrabold text-slate-900">Integrasi Google Spreadsheet</h3>
-            <p class="text-slate-500">Masukkan Web App URL Google Apps Script untuk sinkronisasi database.</p>
-            <div class="space-y-2">
-              <input id="setSheetUrl" type="url" value="${escapeHtml(sheetUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
-              <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="saveGoogleSheetUrl()" class="px-4 py-2 rounded-xl btn-emerald font-extrabold">Simpan URL</button>
-                <button type="button" onclick="pushStateToGoogleSheet(true)" class="px-4 py-2 rounded-xl brand-btn font-extrabold inline-flex items-center gap-1.5">${icon('upload-cloud','w-3.5 h-3.5')}<span>Masukkan ke DB</span></button>
-                <button type="button" onclick="testGoogleSheetConnection()" class="px-4 py-2 rounded-xl bg-white border border-emerald-200 font-bold text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1.5">${icon('download-cloud','w-3.5 h-3.5')}<span>Ambil dari DB</span></button>
               </div>
             </div>
           </div>
-          <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
-            <h3 class="text-sm font-extrabold text-slate-900">Backup & Restore Data (JSON)</h3>
-            <p class="text-slate-500">Unduh cadangan seluruh data atau pulihkan dari file backup <b>.json</b>.</p>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="downloadBackupJson()" class="px-4 py-2.5 rounded-xl brand-btn font-extrabold flex items-center gap-1.5">${icon('download','w-3.5 h-3.5')}<span>Download Backup JSON</span></button>
-              <label class="px-4 py-2.5 rounded-xl bg-white border border-indigo-200 text-indigo-700 font-extrabold cursor-pointer hover:bg-indigo-50">
-                Restore JSON
-                <input type="file" accept="application/json,.json" onchange="handleRestoreBackupJson(event)" class="hidden" />
-              </label>
+
+          <div class="space-y-4">
+            <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
+              <h3 class="text-sm font-extrabold text-slate-900">Integrasi Google Spreadsheet</h3>
+              <div>
+                <label class="block font-bold text-slate-600 mb-1">Web App URL (Apps Script)</label>
+                <input id="setSheetUrl" type="url" value="${escapeHtml(sheetUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="saveGoogleSheetUrl()" class="px-3.5 py-2 rounded-xl brand-btn font-extrabold">Simpan URL</button>
+                <button type="button" onclick="pushStateToGoogleSheet(true)" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 font-extrabold">Masukkan ke DB</button>
+                <button type="button" onclick="testGoogleSheetConnection()" class="px-3.5 py-2 rounded-xl btn-emerald font-extrabold">Ambil dari DB</button>
+              </div>
+            </div>
+
+            <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
+              <h3 class="text-sm font-extrabold text-slate-900">Pengaturan Printer Thermal Bluetooth</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">Metode Koneksi</label>
+                  <select onchange="appState.settings.printer.connection=this.value; syncAction(); renderAll(true);" class="w-full px-3 py-2 rounded-xl font-bold">
+                    <option value="BLUETOOTH" ${(printer.connection || 'BLUETOOTH') === 'BLUETOOTH' ? 'selected' : ''}>Bluetooth (Web BT)</option>
+                    <option value="BROWSER" ${printer.connection === 'BROWSER' ? 'selected' : ''}>Print Browser / USB</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">Ukuran Kertas</label>
+                  <select onchange="appState.settings.printer.paperSize=this.value; appState.settings.receipt.paperSize=this.value; syncAction();" class="w-full px-3 py-2 rounded-xl font-bold">
+                    <option value="58mm" ${(printer.paperSize || '58mm') === '58mm' ? 'selected' : ''}>58mm</option>
+                    <option value="80mm" ${printer.paperSize === '80mm' ? 'selected' : ''}>80mm</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-600 mb-1">Rangkap Cetak</label>
+                  <input type="number" min="1" max="5" value="${Number(printer.copies) || 1}" onchange="appState.settings.printer.copies=Math.min(5,Math.max(1,Number(this.value)||1)); syncAction();" class="w-full px-3 py-2 rounded-xl font-bold" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                ${isBtConnected
+                  ? `<button type="button" onclick="disconnectThermalBluetoothPrinter()" class="px-3.5 py-2 rounded-xl btn-rose font-extrabold">Putuskan Bluetooth</button>`
+                  : `<button type="button" onclick="connectThermalBluetoothPrinter()" class="px-3.5 py-2 rounded-xl brand-btn font-extrabold">Hubungkan Bluetooth</button>`
+                }
+                <button type="button" onclick="isBtConnected ? printTextToBluetoothThermal('=== TES CETAK THERMAL ===\\n${escapeJsAttr(receipt.storeName || 'Ombak POS')}\\nKoneksi Bluetooth OK!\\n\\n', 1).then(()=>showToast('Tes cetak Bluetooth terkirim!')).catch(e=>showToast(e.message,'error')) : printReceiptViaBrowser('${printer.paperSize || '58mm'}', 1)" class="px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 font-extrabold">Tes Cetak</button>
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${isBtConnected ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${isBtConnected ? 'Terhubung: ' + escapeHtml(btName) : 'Bluetooth Belum Terhubung'}</span>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-50/90 border border-amber-200/80 text-amber-900 space-y-1">
+                <div class="font-extrabold">Petunjuk Jika Gagal Terhubung:</div>
+                <ul class="list-disc pl-4 space-y-0.5">
+                  <li>Pastikan printer thermal menyala, kertas terpasang benar, dan tidak sedang terhubung ke aplikasi/HP lain.</li>
+                  <li>Gunakan browser <b>Google Chrome</b> atau <b>Microsoft Edge</b> (Web Bluetooth belum didukung di Safari/Firefox).</li>
+                  <li>Aktifkan Bluetooth & lokasi (pada Android), pair printer di pengaturan perangkat, lalu klik <b>Hubungkan Bluetooth</b>.</li>
+                  <li>Jika tetap gagal, ubah Metode Koneksi ke <b>Print Browser / USB</b> lalu pilih printer thermal dari dialog cetak sistem.</li>
+                </ul>
+              </div>
             </div>
           </div>
         </div>`;
     }
 
-    function savePrinterSettings(e) {
-      e.preventDefault();
-      const paperSize = document.getElementById('setPrnPaper').value || '58mm';
-      appState.settings.printer = {
-        ...(appState.settings.printer || {}),
-        connection: document.getElementById('setPrnConn').value || 'BROWSER',
-        paperSize,
-        copies: Math.min(5, Math.max(1, Number(document.getElementById('setPrnCopies').value) || 1)),
-        autoPrint: Boolean(document.getElementById('setPrnAuto').checked),
-      };
-      if (appState.settings.receipt) appState.settings.receipt.paperSize = paperSize;
-      syncAction();
-      renderAll(true);
-      showToast('Pengaturan printer thermal disimpan!');
+    function renderVehicleDatalist() {
+      const dl = document.getElementById('carBrandDatalist');
+      if (!dl) return;
+      const list = Array.isArray(appState.vehicleTypes) && appState.vehicleTypes.length > 0
+        ? appState.vehicleTypes
+        : DEFAULT_VEHICLE_TYPES;
+      dl.innerHTML = list.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
     }
 
-    async function testPrinterConnection() {
-      const conn = document.getElementById('setPrnConn')?.value || 'BROWSER';
-      const badge = document.getElementById('prnConnStatusBadge');
-      const helpBox = document.getElementById('printerTroubleshootBox');
-      const setBadge = (ok, text) => {
-        if (!badge) return;
-        badge.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`;
-        badge.textContent = text;
-      };
-      if (helpBox) helpBox.classList.add('hidden');
-
-      if (conn === 'BROWSER') {
-        appState.settings.printer = { ...(appState.settings.printer || {}), connected: true };
-        setBadge(true, '● Terhubung');
-        saveAppState(true);
-        showToast('Mode Print Browser siap digunakan untuk mencetak ke printer thermal!');
-        return;
-      }
-
-      if (conn === 'BLUETOOTH') {
-        if (!navigator.bluetooth) {
-          appState.settings.printer = { ...(appState.settings.printer || {}), connected: false };
-          setBadge(false, '○ Gagal');
-          if (helpBox) helpBox.classList.remove('hidden');
-          saveAppState(true);
-          return showToast('Browser ini tidak mendukung Web Bluetooth. Gunakan Chrome/Edge atau Print Browser.', 'error');
-        }
-        try {
-          const device = await navigator.bluetooth.requestDevice({
-            acceptAllDevices: true,
-            optionalServices: ['000018f0-0000-1000-8000-00805f9b34fb']
-          });
-          const server = await device.gatt.connect();
-          const service = await server.getPrimaryService('000018f0-0000-1000-8000-00805f9b34fb');
-          const chars = await service.getCharacteristics();
-          const writable = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
-          if (!writable) throw new Error('Karakteristik tulis ESC/POS tidak ditemukan.');
-          thermalBluetoothDevice = device;
-          thermalBluetoothCharacteristic = writable;
-          appState.settings.printer = { ...(appState.settings.printer || {}), connected: true };
-          setBadge(true, `● ${device.name || 'Bluetooth'}`);
-          saveAppState(true);
-          showToast(`Berhasil terhubung ke printer ${device.name || 'Bluetooth'}!`);
-        } catch (err) {
-          appState.settings.printer = { ...(appState.settings.printer || {}), connected: false };
-          setBadge(false, '○ Gagal Terhubung');
-          if (helpBox) helpBox.classList.remove('hidden');
-          saveAppState(true);
-          showToast('Gagal terhubung ke Bluetooth: ' + (err.message || 'Dibatalkan'), 'error');
-        }
-        return;
-      }
-
-      // USB / Kabel: gunakan Print Browser melalui driver OS
-      appState.settings.printer = { ...(appState.settings.printer || {}), connected: true };
-      setBadge(true, '● Siap via Driver');
-      if (helpBox) helpBox.classList.remove('hidden');
-      saveAppState(true);
-      showToast('Mode USB siap. Pilih printer thermal Anda pada dialog cetak saat Tes Cetak.');
-    }
-
-    async function testPrintThermalSample() {
-      const paperSize = document.getElementById('setPrnPaper')?.value || '58mm';
-      const conn = document.getElementById('setPrnConn')?.value || 'BROWSER';
-      const sampleText = [
-        appState.settings?.receipt?.storeName || 'Ombak POS & Carwash',
-        '--- TES CETAK PRINTER ---',
-        `Kertas : ${paperSize}`,
-        `Koneksi: ${conn}`,
-        `Waktu  : ${getSystemDateStr()} ${getSystemTimeStr()}`,
-        '-------------------------',
-        'Printer Thermal OK!'
-      ].join('\n');
-
-      if (conn === 'BLUETOOTH' && thermalBluetoothCharacteristic) {
-        try {
-          await printTextToBluetoothThermal(sampleText, 1);
-          showToast('Tes cetak berhasil dikirim ke printer Bluetooth!');
-          return;
-        } catch (err) {
-          const helpBox = document.getElementById('printerTroubleshootBox');
-          if (helpBox) helpBox.classList.remove('hidden');
-          showToast('Gagal tes cetak Bluetooth: ' + err.message, 'error');
-          return;
-        }
-      }
-
-      const prevArea = document.getElementById('receiptPrintArea');
-      const oldHtml = prevArea ? prevArea.innerHTML : '';
-      if (prevArea) {
-        prevArea.innerHTML = `<div class="text-center font-bold">${escapeHtml(appState.settings?.receipt?.storeName || 'Ombak POS & Carwash')}</div><div class="text-center border-b pb-2">--- TES CETAK PRINTER ---</div><div class="pt-2">Kertas: ${escapeHtml(paperSize)}</div><div>Koneksi: ${escapeHtml(conn)}</div><div>Waktu: ${escapeHtml(getSystemDateStr())} ${escapeHtml(getSystemTimeStr())}</div><div class="text-center pt-2 border-t font-bold">Printer Thermal OK!</div>`;
-        printReceiptViaBrowser(paperSize, 1);
-        prevArea.innerHTML = oldHtml;
+    function ensureVehicleTypeRegistered(name) {
+      const clean = String(name || '').trim();
+      if (!clean) return;
+      if (!Array.isArray(appState.vehicleTypes)) appState.vehicleTypes = [...DEFAULT_VEHICLE_TYPES];
+      const exists = appState.vehicleTypes.some(v => v.toLowerCase() === clean.toLowerCase());
+      if (!exists) {
+        appState.vehicleTypes.push(clean);
+        renderVehicleDatalist();
       }
     }
 
     function bootApp() {
       try {
+        renderVehicleDatalist();
         renderAll(true);
       } catch (err) {
         console.error('bootApp error:', err);
