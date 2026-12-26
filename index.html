@@ -595,21 +595,34 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 </div>
 
 <datalist id="carBrandDatalist">
-<option value="Toyota Innova Reborn"></option>
-<option value="Toyota Avanza"></option>
-<option value="Toyota Fortuner"></option>
-<option value="Toyota Rush"></option>
-<option value="Honda HR-V"></option>
-<option value="Honda Brio"></option>
-<option value="Honda CR-V"></option>
-<option value="Mitsubishi Xpander"></option>
-<option value="Mitsubishi Pajero Sport"></option>
-<option value="Daihatsu Xenia"></option>
-<option value="Suzuki Ertiga"></option>
-<option value="Hyundai Stargazer"></option>
-<option value="Wuling Air EV"></option>
-<option value="Yamaha NMAX"></option>
-<option value="Honda PCX 160"></option>
+<option value="Innova Reborn"></option>
+<option value="Avanza"></option>
+<option value="Fortuner"></option>
+<option value="Rush"></option>
+<option value="HR-V"></option>
+<option value="Brio"></option>
+<option value="CR-V"></option>
+<option value="Xpander"></option>
+<option value="Pajero Sport"></option>
+<option value="Xenia"></option>
+<option value="Ertiga"></option>
+<option value="Stargazer"></option>
+<option value="Air EV"></option>
+<option value="Alphard"></option>
+<option value="Terios"></option>
+<option value="Sigra"></option>
+<option value="Calya"></option>
+<option value="Agya"></option>
+<option value="Ayla"></option>
+<option value="NMAX"></option>
+<option value="PCX 160"></option>
+<option value="Vario 160"></option>
+<option value="Beat"></option>
+<option value="Scoopy"></option>
+<option value="Aerox"></option>
+<option value="ADV 160"></option>
+<option value="XMAX"></option>
+<option value="Vespa Sprint"></option>
 </datalist>
 <datalist id="carpetTypeDatalist">
 <option value="Karpet Rumah / Bulu"></option>
@@ -989,6 +1002,13 @@ carpetOrders: [],
 expenses: [],
 mealLogs: [],
 kasbonLogs: [],
+vehicles: [
+'Innova Reborn', 'Avanza', 'Fortuner', 'Rush', 'HR-V', 'Brio', 'CR-V',
+'Xpander', 'Pajero Sport', 'Xenia', 'Ertiga', 'Stargazer', 'Air EV',
+'Alphard', 'Terios', 'Sigra', 'Calya', 'Agya', 'Ayla',
+'NMAX', 'PCX 160', 'Vario 160', 'Beat', 'Scoopy', 'Aerox', 'ADV 160',
+'XMAX', 'Vespa Sprint'
+],
 cart: {
 customer: '',
 carBrand: '',
@@ -1042,6 +1062,7 @@ carpetOrders: Array.isArray(parsed.carpetOrders) ? parsed.carpetOrders : def.car
 expenses: Array.isArray(parsed.expenses) ? parsed.expenses : def.expenses,
 mealLogs: Array.isArray(parsed.mealLogs) ? parsed.mealLogs : def.mealLogs,
 kasbonLogs: Array.isArray(parsed.kasbonLogs) ? parsed.kasbonLogs : def.kasbonLogs,
+vehicles: Array.isArray(parsed.vehicles) && parsed.vehicles.length > 0 ? parsed.vehicles : def.vehicles,
 deletedIds: parsed.deletedIds && typeof parsed.deletedIds === 'object' ? parsed.deletedIds : {},
 cart: parsed.cart && typeof parsed.cart === 'object' ? { ...def.cart, ...parsed.cart } : def.cart,
 };
@@ -1101,6 +1122,7 @@ carpetOrders: Array.isArray(appState.carpetOrders) ? appState.carpetOrders : [],
 expenses: Array.isArray(appState.expenses) ? appState.expenses : [],
 mealLogs: Array.isArray(appState.mealLogs) ? appState.mealLogs : [],
 kasbonLogs: Array.isArray(appState.kasbonLogs) ? appState.kasbonLogs : [],
+vehicles: Array.isArray(appState.vehicles) ? appState.vehicles : [],
 settings: {
 ...(appState.settings || {}),
 // Simpan kredensial hanya di localStorage perangkat agar lebih aman
@@ -1129,6 +1151,10 @@ if (Array.isArray(remoteData.carpetOrders)) appState.carpetOrders = remoteData.c
 if (Array.isArray(remoteData.expenses)) appState.expenses = remoteData.expenses;
 if (Array.isArray(remoteData.mealLogs)) appState.mealLogs = remoteData.mealLogs;
 if (Array.isArray(remoteData.kasbonLogs)) appState.kasbonLogs = remoteData.kasbonLogs;
+if (Array.isArray(remoteData.vehicles) && remoteData.vehicles.length > 0) {
+appState.vehicles = remoteData.vehicles;
+renderVehicleDatalist();
+}
 if (remoteData.settings && typeof remoteData.settings === 'object') {
 appState.settings = {
 ...appState.settings,
@@ -2051,34 +2077,64 @@ body.innerHTML = `
          ${appState.cart.paymentMethod === 'Cash' ? `
            <div class="space-y-2">
              <div class="flex items-center justify-between gap-2">
-               <span class="font-bold text-slate-700">Uang Tunai (Rp)</span>
-               <input type="number" min="0" step="1000" value="${appState.cart.cashReceived}" oninput="appState.cart.cashManuallyEdited=true; appState.cart.cashReceived=Number(this.value)||0; document.getElementById('cartChangeVal').textContent=formatRupiah(Math.max(0,appState.cart.cashReceived-getCartTotal()));" class="w-32 px-2.5 py-1.5 rounded-xl text-right font-extrabold" />
+               <label class="font-bold text-slate-700">Uang Diterima (Rp)</label>
+               <input type="number" min="0" step="1000" value="${Number(appState.cart.cashReceived) || 0}" oninput="appState.cart.cashManuallyEdited=true; appState.cart.cashReceived=Number(this.value)||0; const ch=Math.max(0,(Number(this.value)||0)-${total}); const el=document.getElementById('cartCashChangeVal'); if(el) el.textContent=formatRupiah(ch);" class="w-36 px-3 py-1.5 rounded-xl text-right font-extrabold text-indigo-700" />
              </div>
-             <div class="space-y-1">
-               <span class="block text-xs font-bold text-slate-500">Saran Pembayaran Tunai:</span>
-               <div class="flex flex-wrap gap-1.5">
-                 ${suggestions.map(amt => {
-                   const active = Number(appState.cart.cashReceived) === amt;
-                   const label = amt === total ? `Uang Pas` : formatRupiah(amt);
-                   return `<button type="button" onclick="applyCashSuggestion(${amt})" class="px-2.5 py-1 rounded-xl border text-xs font-bold ${active ? 'brand-btn' : 'bg-white hover:bg-indigo-100 border-indigo-200 text-indigo-700'}">${label}</button>`;
-                 }).join('')}
-               </div>
+             <div class="flex flex-wrap gap-1.5">
+               ${suggestions.map(amt => `<button type="button" onclick="applyCashSuggestion(${amt})" class="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-600 hover:text-white border border-indigo-200 font-bold text-indigo-700">${amt === total ? 'Uang Pas' : formatRupiah(amt)}</button>`).join('')}
              </div>
-             <div class="flex justify-between font-bold pt-1 border-t border-indigo-100"><span>Kembalian</span><span id="cartChangeVal" class="text-emerald-600">${formatRupiah(change)}</span></div>
+             <div class="flex justify-between items-center pt-1 border-t border-indigo-200/70 font-extrabold">
+               <span class="text-slate-600">Kembalian</span>
+               <span id="cartCashChangeVal" class="text-emerald-700">${formatRupiah(change)}</span>
+             </div>
            </div>` : ''}
        </div>
-       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-         <button type="button" onclick="saveCartToCarQueue()" class="w-full py-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold flex items-center justify-center gap-1.5">${icon('car')}<span>${recalledId ? 'Update Antrean Kendaraan' : 'Simpan ke Antrean Kendaraan'}</span></button>
-         <button type="button" onclick="completeCheckout()" class="w-full py-3 rounded-xl brand-btn text-xs font-extrabold flex items-center justify-center gap-1.5">${icon('check-circle-2')}<span>Checkout & Bayar</span></button>
+       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+         <button type="button" onclick="saveCartToCarQueue()" class="py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold">${recalledId ? 'Simpan Perubahan Antrean' : 'Simpan ke Antrean Kendaraan'}</button>
+         <button type="button" onclick="completeCheckout()" class="py-2.5 rounded-xl brand-btn text-xs font-extrabold">Checkout & Bayar →</button>
        </div>`;
 }
-function toggleCartWasher(idx, empId) {
-const it = appState.cart.items[idx];
+
+function toggleCartWasher(itemIdx, washerId) {
+const it = appState.cart.items[itemIdx];
 if (!it) return;
-const i = it.washerIds.indexOf(empId);
-if (i >= 0) it.washerIds.splice(i, 1); else it.washerIds.push(empId);
+if (!Array.isArray(it.washerIds)) it.washerIds = [];
+const pos = it.washerIds.indexOf(washerId);
+if (pos >= 0) it.washerIds.splice(pos, 1);
+else it.washerIds.push(washerId);
 renderCartModalBody();
 }
+
+function renderVehicleDatalist() {
+const dl = document.getElementById('carBrandDatalist');
+if (!dl) return;
+const list = Array.isArray(appState.vehicles) ? appState.vehicles : [];
+dl.innerHTML = list.map(v => `<option value="${escapeHtml(v)}"></option>`).join('');
+}
+
+async function ensureVehicleSaved(rawName) {
+const name = String(rawName || '').trim();
+if (!name) return;
+if (!Array.isArray(appState.vehicles)) appState.vehicles = [];
+const exists = appState.vehicles.some(v => String(v).trim().toLowerCase() === name.toLowerCase());
+if (exists) return;
+
+appState.vehicles.push(name);
+renderVehicleDatalist();
+saveAppState(true);
+
+if (hasSupabaseConfig() && supabaseClient) {
+try {
+const id = 'veh-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+await supabaseClient
+.from('pos_vehicles')
+.upsert({ id, name, vehicle_type: 'MOBIL', updated_at: new Date().toISOString() }, { onConflict: 'name' });
+} catch (err) {
+console.warn('Auto-save vehicle to pos_vehicles gagal:', err?.message || err);
+}
+}
+}
+
 function saveCartToCarQueue() {
 if (!appState.cart.items.length) return showToast('Keranjang kosong!', 'error');
 for (const it of appState.cart.items) {
@@ -2086,6 +2142,8 @@ if ((Number(it.price) || 0) <= 0) return showToast(`Harga "${it.name}" harus leb
 }
 const dateIn = getSystemDateStr();
 const existingId = appState.cart.editingCarQueueId;
+const typedVehicle = appState.cart.carBrand.trim();
+if (typedVehicle) ensureVehicleSaved(typedVehicle);
 let savedOrder;
 let isUpdate = false;
 if (existingId) {
@@ -2119,7 +2177,6 @@ appState.posSubView = 'CAR_QUEUE';
       saveAppState(true);
       syncAction();
 renderAll(true);
-      fastUpsertItem('carQueue', savedOrder);
 if (isUpdate) {
 openQueueUpdatedModal(savedOrder);
 showToast(`${savedOrder.id} diperbarui di Antrean Kendaraan!`);
@@ -2155,6 +2212,8 @@ const received = method === 'Cash' ? (Number(appState.cart.cashReceived) || 0) :
 if (method === 'Cash' && received < total) return showToast('Nominal tunai kurang dari total tagihan!', 'error');
 const date = getSystemDateStr();
 const trxId = generateSeqId(appState.transactions, 'TRX', date);
+const typedVehicle = appState.cart.carBrand.trim();
+if (typedVehicle) ensureVehicleSaved(typedVehicle);
 const trx = {
 id: trxId, date, time: getSystemTimeStr(),
 customer: appState.cart.customer.trim() || 'Pelanggan Umum',
@@ -2710,6 +2769,7 @@ e.preventDefault();
 const trx = appState.transactions.find(t => t.id === editingTrxId); if (!trx) return;
 trx.customer = document.getElementById('editTrxCustomer').value.trim();
 trx.carBrand = document.getElementById('editTrxCarBrand').value.trim();
+if (trx.carBrand) ensureVehicleSaved(trx.carBrand);
 trx.plateNumber = formatPlateLabel(document.getElementById('editTrxPlate').value.trim().toUpperCase());
 trx.paymentMethod = document.getElementById('editTrxPayment').value;
 closeModal('editTransactionModal'); syncAction(); renderAll(true); showToast(`Transaksi ${trx.id} diperbarui!`);
@@ -3010,8 +3070,7 @@ const ownerMode = isOwner();
 const selIds = selectedBulkIds.employees || [];
 return `
        <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-          <form onsubmit="const r=document.getElementById('newEmpRole').value; const newEmp={id:'emp-'+Date.now(),name:document.getElementById('newEmpName').value.trim(),roleType:r,role:r==='KASIR'?'Kasir':'Carwasher',fixedSalary:r==='KASIR'?1500000:0,getsMealAllowance:true}; appState.employees.push(newEmp); renderAll(true); fastUpsertItem('employees', newEmp); showToast('Pegawai ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <form onsubmit="const r=document.getElementById('newEmpRole').value; const newEmp={id:'emp-'+Date.now(),name:document.getElementById('newEmpName').value.trim(),roleType:r,role:r==='KASIR'?'Kasir':'Carwasher',fixedSalary:r==='KASIR'?1500000:0,getsMealAllowance:true}; appState.employees.push(newEmp); syncAction(); renderAll(true); showToast('Pegawai ditambahkan (belum masuk ke database)'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <form onsubmit="const r=document.getElementById('newEmpRole').value; const newEmp={id:'emp-'+Date.now(),name:document.getElementById('newEmpName').value.trim(),roleType:r,role:r==='KASIR'?'Kasir':'Carwasher',fixedSalary:r==='KASIR'?1500000:0,getsMealAllowance:true}; appState.employees.push(newEmp); syncAction(); renderAll(true); showToast('Pegawai ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
            <input id="newEmpName" type="text" required placeholder="Nama pegawai baru" class="px-3 py-2 rounded-xl font-bold" />
            <select id="newEmpRole" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASHER">Carwasher (Fee 30%)</option><option value="KASIR">Kasir (Gaji Tetap)</option></select>
            <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah Pegawai</button>
@@ -3049,8 +3108,7 @@ const ownerMode = isOwner();
 const selIds = selectedBulkIds.catalog || [];
 return `
        <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-          <form onsubmit="const newItem={id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}; appState.catalog.push(newItem); renderAll(true); fastUpsertItem('catalog', newItem); showToast('Item ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-          <form onsubmit="const newItem={id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}; appState.catalog.push(newItem); syncAction(); renderAll(true); showToast('Item ditambahkan (belum masuk ke database)'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+          <form onsubmit="const newItem={id:'cat-'+Date.now(),name:document.getElementById('newCatName').value.trim(),category:document.getElementById('newCatType').value,price:Number(document.getElementById('newCatPrice').value)||0,allowCustomPrice:false}; appState.catalog.push(newItem); syncAction(); renderAll(true); showToast('Item ditambahkan'); return false;" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
            <input id="newCatName" type="text" required placeholder="Nama layanan / menu" class="px-3 py-2 rounded-xl font-bold" />
            <select id="newCatType" class="px-3 py-2 rounded-xl font-bold"><option value="CARWASH">Mobil</option><option value="MOTOR">Motor</option><option value="FnB">F&B</option><option value="LAINNYA">Lainnya</option></select>
            <input id="newCatPrice" type="number" min="0" step="1000" required placeholder="Harga" class="px-3 py-2 rounded-xl font-bold" />
@@ -3136,11 +3194,9 @@ return showToast('Username sudah digunakan!', 'error');
 }
 const newUser = { id: 'usr-' + Date.now(), name, username, password, role, position: role === 'OWNER' ? 'Owner' : 'Kasir' };
 appState.users.push(newUser);
-      syncAction();
+syncAction();
 renderAll(true);
-      fastUpsertItem('users', newUser);
-      showToast(`Akun @${username} berhasil ditambahkan!`);
-      showToast(`Akun @${username} berhasil ditambahkan (belum masuk ke database)!`);
+showToast(`Akun @${username} berhasil ditambahkan!`);
 }
 
 function buildSettingsPage() {
@@ -3347,6 +3403,7 @@ reader.readAsText(file);
 function bootApp() {
 try {
 refreshStaticIcons();
+renderVehicleDatalist();
 renderAll(true);
 if (hasSupabaseConfig()) {
 initSupabaseAndPull(false);
