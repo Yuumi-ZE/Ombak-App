@@ -1100,9 +1100,28 @@
         renderAll(true);
         updateHeaderSyncBadge('success');
       } catch (err) {
-        console.error('fastUpsertItem error:', err);
-        updateHeaderSyncBadge('error');
-        showToast('Gagal menyimpan ke database: ' + err.message, 'error');
+        console.warn('fastUpsertItem CORS/network fallback to no-cors:', err);
+        try {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              action: 'upsert',
+              collection,
+              item,
+              actorRole: isOwner() ? 'OWNER' : 'KASIR',
+            }),
+          });
+          saveAppState(true);
+          renderAll(true);
+          updateHeaderSyncBadge('success');
+        } catch (err2) {
+          console.error('fastUpsertItem error:', err2);
+          updateHeaderSyncBadge('error');
+          showToast('Gagal menyimpan ke database: ' + err2.message, 'error');
+        }
       } finally {
         isSyncingSheet = false;
         if (pendingPushAfterSync) {
@@ -1232,9 +1251,46 @@
         updateHeaderSyncBadge('success');
         if (showMsg) showToast('Sinkronisasi ke Google Spreadsheet sukses!');
       } catch (err) {
-        console.error('pushStateToGoogleSheet error:', err);
-        updateHeaderSyncBadge('error');
-        if (showMsg) showToast('Gagal sync ke Google Spreadsheet: ' + err.message, 'error');
+        console.warn('pushStateToGoogleSheet CORS/network fallback to no-cors:', err);
+        try {
+          const fallbackDeletes = (appState.deletedIds && typeof appState.deletedIds === 'object')
+            ? (isOwner()
+                ? JSON.parse(JSON.stringify(appState.deletedIds))
+                : (Array.isArray(appState.deletedIds.carQueue) ? { carQueue: [...appState.deletedIds.carQueue] } : {}))
+            : {};
+          const fallbackPayload = {
+            users: Array.isArray(appState.users) ? appState.users : [],
+            employees: Array.isArray(appState.employees) ? appState.employees : [],
+            catalog: Array.isArray(appState.catalog) ? appState.catalog : [],
+            transactions: Array.isArray(appState.transactions) ? appState.transactions : [],
+            carQueue: Array.isArray(appState.carQueue) ? appState.carQueue : [],
+            carpetOrders: Array.isArray(appState.carpetOrders) ? appState.carpetOrders : [],
+            expenses: Array.isArray(appState.expenses) ? appState.expenses : [],
+            mealLogs: Array.isArray(appState.mealLogs) ? appState.mealLogs : [],
+            kasbonLogs: Array.isArray(appState.kasbonLogs) ? appState.kasbonLogs : [],
+            settings: appState.settings || {},
+          };
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              state: fallbackPayload,
+              deletedIds: fallbackDeletes,
+              actorRole: isOwner() ? 'OWNER' : 'KASIR',
+            }),
+          });
+          appState.deletedIds = {};
+          saveAppState(true);
+          renderAll(true);
+          updateHeaderSyncBadge('success');
+          if (showMsg) showToast('Data dikirim ke Google Spreadsheet (mode no-cors).');
+        } catch (err2) {
+          console.error('pushStateToGoogleSheet error:', err2);
+          updateHeaderSyncBadge('error');
+          if (showMsg) showToast('Gagal sync ke Google Spreadsheet: ' + err2.message, 'error');
+        }
       } finally {
         isSyncingSheet = false;
         if (pendingPushAfterSync) {
