@@ -254,7 +254,17 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
-          <button type="button" id="headerSyncPillBtn" onclick="testGoogleSheetConnection()" title="Status Sinkronisasi Database (Klik untuk Tes Koneksi)" class="sync-pill inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700">
+          <div class="inline-flex items-center gap-1 bg-white/75 p-1 rounded-xl border border-indigo-200/60 shadow-sm">
+            <button type="button" id="headerPushBtn" onclick="pushStateToGoogleSheet(true)" title="Push: Kirim perubahan lokal ke Google Spreadsheet" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white text-xs font-extrabold transition-colors">
+              <span id="headerPushIcon" data-icon="upload-cloud" data-icon-cls="w-3.5 h-3.5"></span>
+              <span id="headerPushText">Push</span>
+            </button>
+            <button type="button" id="headerPullBtn" onclick="testGoogleSheetConnection()" title="Pull: Tarik data terbaru dari Google Spreadsheet" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white text-xs font-extrabold transition-colors">
+              <span id="headerPullIcon" data-icon="download-cloud" data-icon-cls="w-3.5 h-3.5"></span>
+              <span id="headerPullText">Pull</span>
+            </button>
+          </div>
+          <button type="button" id="headerSyncPillBtn" onclick="testGoogleSheetConnection()" title="Status Sinkronisasi Database" class="sync-pill hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-slate-700">
             <span id="headerSyncDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
             <span id="headerSyncText" class="truncate max-w-[110px] sm:max-w-none">Mode Lokal</span>
           </button>
@@ -663,6 +673,9 @@
       'plus-circle': '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/>',
       'check-circle-2': '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
       'download': '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+      'upload-cloud': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/>',
+      'download-cloud': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m8 17 4 4 4-4"/>',
+      'loader-2': '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
     };
 
     function icon(name, cls = 'w-4 h-4') {
@@ -1140,6 +1153,28 @@
       sheetSyncStatus = status || 'local';
       const dot = document.getElementById('headerSyncDot');
       const text = document.getElementById('headerSyncText');
+      const pushIcon = document.getElementById('headerPushIcon');
+      const pushText = document.getElementById('headerPushText');
+      const pullIcon = document.getElementById('headerPullIcon');
+      const pullText = document.getElementById('headerPullText');
+      if (pushIcon && pushText) {
+        if (sheetSyncStatus === 'pushing') {
+          pushIcon.innerHTML = icon('loader-2', 'w-3.5 h-3.5 animate-spin');
+          pushText.textContent = 'Push...';
+        } else {
+          pushIcon.innerHTML = icon('upload-cloud', 'w-3.5 h-3.5');
+          pushText.textContent = 'Push';
+        }
+      }
+      if (pullIcon && pullText) {
+        if (sheetSyncStatus === 'pulling') {
+          pullIcon.innerHTML = icon('loader-2', 'w-3.5 h-3.5 animate-spin');
+          pullText.textContent = 'Pull...';
+        } else {
+          pullIcon.innerHTML = icon('download-cloud', 'w-3.5 h-3.5');
+          pullText.textContent = 'Pull';
+        }
+      }
       if (!dot || !text) return;
       const hasUrl = Boolean((appState.settings?.googleSheetUrl || '').trim());
       if (sheetSyncStatus === 'success') {
@@ -1148,15 +1183,15 @@
       if (!hasUrl && sheetSyncStatus === 'local') {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
         text.textContent = 'Mode Lokal';
-      } else if (hasPendingLocalSync && sheetSyncStatus !== 'syncing') {
+      } else if (hasPendingLocalSync && sheetSyncStatus !== 'syncing' && sheetSyncStatus !== 'pushing' && sheetSyncStatus !== 'pulling') {
         dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
-        text.textContent = 'Belum Sync';
-      } else if (sheetSyncStatus === 'syncing') {
+        text.textContent = 'Belum Push';
+      } else if (sheetSyncStatus === 'syncing' || sheetSyncStatus === 'pushing' || sheetSyncStatus === 'pulling') {
         dot.className = 'w-2 h-2 rounded-full bg-sky-500 animate-pulse shrink-0';
-        text.textContent = 'Sync...';
+        text.textContent = sheetSyncStatus === 'pushing' ? 'Mengirim...' : sheetSyncStatus === 'pulling' ? 'Menarik...' : 'Sync...';
       } else if (sheetSyncStatus === 'success') {
         dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
-        text.textContent = lastSheetSyncTime ? `Live • ${lastSheetSyncTime}` : 'Live Sync';
+        text.textContent = lastSheetSyncTime ? `Sync • ${lastSheetSyncTime}` : 'Tersinkron';
       } else if (sheetSyncStatus === 'error') {
         dot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
         text.textContent = 'Gagal Sync';
@@ -1207,7 +1242,7 @@
         return;
       }
       isSyncingSheet = true;
-      updateHeaderSyncBadge('syncing');
+      updateHeaderSyncBadge('pushing');
       try {
         const pendingDeletes = (appState.deletedIds && typeof appState.deletedIds === 'object')
           ? (isOwner()
@@ -1320,7 +1355,7 @@
         updateHeaderSyncBadge('local');
         return showToast('URL Google Spreadsheet belum diisi (Mode Lokal).', 'warning');
       }
-      updateHeaderSyncBadge('syncing');
+      updateHeaderSyncBadge('pulling');
       try {
         const sep = url.includes('?') ? '&' : '?';
         const res = await fetch(`${url}${sep}action=pull&_t=${Date.now()}`, { cache: 'no-store' });
@@ -3328,8 +3363,8 @@
               <input id="setSheetUrl" type="url" value="${escapeHtml(sheetUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
               <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="saveGoogleSheetUrl()" class="px-4 py-2 rounded-xl btn-emerald font-extrabold">Simpan URL</button>
-                <button type="button" onclick="pushStateToGoogleSheet(true)" class="px-4 py-2 rounded-xl brand-btn font-extrabold">Sync Sekarang</button>
-                <button type="button" onclick="testGoogleSheetConnection()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 font-bold text-slate-700">Tes Koneksi</button>
+                <button type="button" onclick="pushStateToGoogleSheet(true)" class="px-4 py-2 rounded-xl brand-btn font-extrabold inline-flex items-center gap-1.5">${icon('upload-cloud','w-3.5 h-3.5')}<span>Push (Kirim ke DB)</span></button>
+                <button type="button" onclick="testGoogleSheetConnection()" class="px-4 py-2 rounded-xl bg-white border border-emerald-200 font-bold text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-1.5">${icon('download-cloud','w-3.5 h-3.5')}<span>Pull (Tarik dari DB)</span></button>
               </div>
             </div>
           </div>
