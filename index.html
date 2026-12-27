@@ -857,6 +857,19 @@ fn();
 syncAction();
 }
 }
+const COLLECTION_TABLE_MAP = {
+users: 'pos_users',
+employees: 'pos_employees',
+catalog: 'pos_catalog',
+carQueue: 'pos_car_queue',
+carpetOrders: 'pos_carpet_orders',
+transactions: 'pos_transactions',
+expenses: 'pos_expenses',
+mealLogs: 'pos_meal_logs',
+kasbonLogs: 'pos_kasbon_logs',
+vehicles: 'pos_vehicles',
+};
+
 function markDeleted(collection, id) {
 if (!collection || id === undefined || id === null || id === '') return;
 if (!isOwner()) {
@@ -869,10 +882,15 @@ const key = String(id).trim();
 if (!appState.deletedIds[collection].includes(key)) {
 appState.deletedIds[collection].push(key);
 }
-hasPendingLocalSync = true;
 lastLocalMutationAt = Date.now();
 saveAppState(true);
 if (hasSupabaseConfig()) {
+const tableName = COLLECTION_TABLE_MAP[collection];
+if (tableName && supabaseClient) {
+supabaseClient.from(tableName).delete().eq('id', key).then(({ error }) => {
+if (error) console.warn(`Hapus dari ${tableName} gagal:`, error.message);
+});
+}
 scheduleSupabasePush();
 } else {
 updateHeaderSyncBadge('local');
@@ -1532,7 +1550,11 @@ if (open) { sb.classList.remove('-translate-x-full'); ov.classList.remove('hidde
 else { sb.classList.add('-translate-x-full'); ov.classList.add('hidden'); }
 }
 function navigateTo(pageId, opts = {}) {
-if (opts.subView) appState.posSubView = opts.subView;
+if (opts.subView) {
+appState.posSubView = opts.subView;
+} else if (pageId === 'pos') {
+appState.posSubView = 'CATALOG';
+}
 if (!canAccessPage(pageId)) {
 showToast('Akses dibatasi oleh Owner.', 'warning');
 appState.activePage = 'dashboard';
@@ -2051,21 +2073,21 @@ if (subView === 'CARPET_QUEUE') return `${topBar}${buildCarpetQueueHtml()}`;
 if (filter === 'CARPET') return `${topBar}${buildCarpetDropOffFormHtml()}`;
 
 return `${topBar}
-       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
          ${items.map(item => {
            const theme = getPosTheme(item);
            return `
-             <div onclick="addItemToCart('${escapeJsAttr(item.id)}')" class="${theme.card} p-3.5 rounded-2xl border shadow-card flex flex-col justify-between gap-2.5 cursor-pointer transition-all">
-               <div class="space-y-1.5">
+             <div onclick="addItemToCart('${escapeJsAttr(item.id)}')" class="${theme.card} p-2.5 sm:p-3 rounded-xl border shadow-card flex flex-col justify-between gap-2 cursor-pointer transition-all min-w-0">
+               <div class="space-y-1 min-w-0">
                  <div class="flex items-center justify-between gap-1">
-                   <span class="px-2 py-0.5 rounded-md text-xs font-bold uppercase ${theme.badge}">${theme.label}</span>
-                   ${isCustomPriceItem(item) ? '<span class="text-xs font-extrabold text-indigo-600">Custom</span>' : ''}
+                   <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase truncate ${theme.badge}">${theme.label}</span>
+                   ${isCustomPriceItem(item) ? '<span class="text-[10px] font-extrabold text-indigo-600 shrink-0">Custom</span>' : ''}
                  </div>
-                 <h3 class="text-sm font-extrabold text-slate-900 leading-snug">${escapeHtml(item.name)}</h3>
+                 <h3 class="text-xs sm:text-[13px] font-extrabold text-slate-900 leading-snug line-clamp-2">${escapeHtml(item.name)}</h3>
                </div>
-               <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
-                 <span class="text-sm font-extrabold text-slate-900">${formatRupiah(item.price)}</span>
-                 <button type="button" onclick="event.stopPropagation(); addItemToCart('${escapeJsAttr(item.id)}');" class="px-2.5 py-1 rounded-lg ${theme.btn} text-xs font-extrabold">+ Tambah</button>
+               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 pt-1.5 border-t border-slate-200/60">
+                 <span class="text-xs sm:text-[13px] font-extrabold text-slate-900 truncate">${formatRupiah(item.price)}</span>
+                 <button type="button" onclick="event.stopPropagation(); addItemToCart('${escapeJsAttr(item.id)}');" class="px-2 py-1 rounded-lg ${theme.btn} text-[11px] font-extrabold w-full sm:w-auto text-center">+ Tambah</button>
                </div>
              </div>`;
          }).join('')}
@@ -2310,13 +2332,12 @@ if (!appState.deletedIds || typeof appState.deletedIds !== 'object') appState.de
 if (!Array.isArray(appState.deletedIds.carQueue)) appState.deletedIds.carQueue = [];
 if (!appState.deletedIds.carQueue.includes(String(oldQueueId))) appState.deletedIds.carQueue.push(String(oldQueueId));
 appState.carQueue = (appState.carQueue || []).filter(o => o.id !== oldQueueId);
-}
-trx.items.forEach(it => {
-if (it.carpetOrderId) {
-const ord = appState.carpetOrders.find(o => o.id === it.carpetOrderId);
-if (ord) { ord.status = 'LUNAS'; ord.paidTrxId = trxId; }
-}
+if (hasSupabaseConfig() && supabaseClient) {
+supabaseClient.from('pos_car_queue').delete().eq('id', String(oldQueueId)).then(({ error }) => {
+if (error) console.warn('Hapus antrean dari pos_car_queue gagal:', error.message);
 });
+}
+}
 appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
 closeModal('cartModal');
 renderAll(true);
