@@ -939,8 +939,8 @@ dashboardPageSize: 10,
 dashboardCurrentPage: 1,
 deletedIds: {},
 settings: {
-supabaseUrl: '',
-supabaseAnonKey: '',
+supabaseUrl: 'https://udvzuaiiogghrgztwwwb.supabase.co',
+supabaseAnonKey: 'sb_publishable_2c5qeVAWImhO36GlNN2k3A_cg7fonbP',
 standardDailyMeal: 15000,
 washerFeePercent: 30,
 appBranding: {
@@ -3362,11 +3362,11 @@ return `
            <form onsubmit="saveSupabaseSettings(event)" class="space-y-2.5">
              <div>
                <label class="block font-bold text-slate-600 mb-1">Supabase Project URL</label>
-               <input id="setSupaUrl" type="url" value="https://udvzuaiiogghrgztwwwb.supabase.co" placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
+               <input id="setSupaUrl" type="url" value="${escapeHtml(supaKey)}" class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
              </div>
              <div>
                <label class="block font-bold text-slate-600 mb-1">Supabase Anon Public Key</label>
-               <input id="setSupaKey" type="text" value="sb_publishable_2c5qeVAWImhO36GlNN2k3A_cg7fonbP" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
+               <input id="setSupaKey" type="text" value="${escapeHtml(supaKey)}" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
              </div>
              <div class="flex flex-wrap gap-2">
                <button type="submit" class="px-4 py-2 rounded-xl btn-emerald font-extrabold">Simpan & Hubungkan Realtime</button>
