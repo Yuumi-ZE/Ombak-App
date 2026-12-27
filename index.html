@@ -594,36 +594,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 </div>
 </div>
 
-<datalist id="carBrandDatalist">
-<option value="Innova Reborn"></option>
-<option value="Avanza"></option>
-<option value="Fortuner"></option>
-<option value="Rush"></option>
-<option value="HR-V"></option>
-<option value="Brio"></option>
-<option value="CR-V"></option>
-<option value="Xpander"></option>
-<option value="Pajero Sport"></option>
-<option value="Xenia"></option>
-<option value="Ertiga"></option>
-<option value="Stargazer"></option>
-<option value="Air EV"></option>
-<option value="Alphard"></option>
-<option value="Terios"></option>
-<option value="Sigra"></option>
-<option value="Calya"></option>
-<option value="Agya"></option>
-<option value="Ayla"></option>
-<option value="NMAX"></option>
-<option value="PCX 160"></option>
-<option value="Vario 160"></option>
-<option value="Beat"></option>
-<option value="Scoopy"></option>
-<option value="Aerox"></option>
-<option value="ADV 160"></option>
-<option value="XMAX"></option>
-<option value="Vespa Sprint"></option>
-</datalist>
+<datalist id="carBrandDatalist"></datalist>
 <datalist id="carpetTypeDatalist">
 <option value="Karpet Rumah / Bulu"></option>
 <option value="Karpet Permadani / Turki"></option>
@@ -1024,13 +995,7 @@ carpetOrders: [],
 expenses: [],
 mealLogs: [],
 kasbonLogs: [],
-vehicles: [
-'Innova Reborn', 'Avanza', 'Fortuner', 'Rush', 'HR-V', 'Brio', 'CR-V',
-'Xpander', 'Pajero Sport', 'Xenia', 'Ertiga', 'Stargazer', 'Air EV',
-'Alphard', 'Terios', 'Sigra', 'Calya', 'Agya', 'Ayla',
-'NMAX', 'PCX 160', 'Vario 160', 'Beat', 'Scoopy', 'Aerox', 'ADV 160',
-'XMAX', 'Vespa Sprint'
-],
+vehicles: [],
 cart: {
 customer: '',
 carBrand: '',
@@ -1356,6 +1321,9 @@ applyRemoteState(data.data);
 // Belum ada baris di Supabase -> kirim state awal
 await pushStateToSupabase(false);
 }
+
+// Ambil master kendaraan langsung dari tabel pos_vehicles di Supabase
+await loadVehiclesFromSupabase();
 
 // Subscribe perubahan real-time dari perangkat lain
 supabaseChannel = supabaseClient
@@ -2213,6 +2181,24 @@ const dl = document.getElementById('carBrandDatalist');
 if (!dl) return;
 const list = Array.isArray(appState.vehicles) ? appState.vehicles : [];
 dl.innerHTML = list.map(v => `<option value="${escapeHtml(v)}"></option>`).join('');
+}
+
+async function loadVehiclesFromSupabase() {
+if (!hasSupabaseConfig() || !supabaseClient) return;
+try {
+const { data, error } = await supabaseClient
+.from('pos_vehicles')
+.select('name')
+.order('name', { ascending: true });
+if (error) throw error;
+if (Array.isArray(data)) {
+appState.vehicles = data.map(r => String(r.name || '').trim()).filter(Boolean);
+renderVehicleDatalist();
+saveAppState(true);
+}
+} catch (err) {
+console.warn('Gagal memuat pos_vehicles dari Supabase:', err?.message || err);
+}
 }
 
 async function ensureVehicleSaved(rawName) {
