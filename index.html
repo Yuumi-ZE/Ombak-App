@@ -200,7 +200,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 </div>
 
 <!-- KERANGKA UTAMA APLIKASI -->
-<div id="appMainShell" class="hidden max-w-[1380px] mx-auto glass-shell sm:rounded-3xl min-h-[calc(100vh-3rem)] flex-col lg:flex-row overflow-hidden">
+<div id="appMainShell" class="hidden w-full max-w-full 2xl:max-w-[1680px] mx-auto glass-shell sm:rounded-3xl min-h-[calc(100vh-2rem)] flex-col lg:flex-row overflow-hidden">
 
 <div id="mobileSidebarOverlay" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-indigo-950/40 backdrop-blur-[2px] z-40 hidden lg:hidden"></div>
 
@@ -275,7 +275,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 </div>
 </header>
 
-<main id="pageContainer" class="flex-1 p-3 sm:p-5 lg:p-6 max-w-[1320px] w-full min-w-0 mx-auto space-y-4 sm:space-y-5 text-slate-900"></main>
+<main id="pageContainer" class="flex-1 p-3 sm:p-4 lg:p-5 w-full max-w-full min-w-0 mx-auto space-y-4 sm:space-y-5 text-slate-900"></main>
 </div>
 </div>
 
@@ -1477,7 +1477,7 @@ share: Math.round(fee30 / validIds.length)
 const totalWashFee = jobs.reduce((s, j) => s + j.share, 0);
 const meals = emp.getsMealAllowance
 ? appState.mealLogs.filter(m => m.employeeId === emp.id && (!range || isDateInRange(m.date, range))).map(m => ({
-...m, standardMeal: stdMeal, amountTaken: Number(m.amountTaken) || 0, addedToSalary: Math.max(0, stdMeal - (Number(m.amountTaken) || 0))
+...m, standardMeal: stdMeal, amountTaken: Number(m.amountTaken) || 0, addedToSalary: stdMeal - (Number(m.amountTaken) || 0)
 }))
 : [];
 const totalMealAdded = meals.reduce((s, m) => s + m.addedToSalary, 0);
@@ -2048,7 +2048,7 @@ if (subView === 'CARPET_QUEUE') return `${topBar}${buildCarpetQueueHtml()}`;
 if (filter === 'CARPET') return `${topBar}${buildCarpetDropOffFormHtml()}`;
 
 return `${topBar}
-       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5">
+       <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5">
          ${items.map(item => {
            const theme = getPosTheme(item);
            return `
@@ -2896,7 +2896,7 @@ return `
        ${renderDateFilterBar('payrollDateRange', periodDisplay)}
        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
          <div class="bg-indigo-50/75 p-4 rounded-2xl border border-indigo-100 shadow-card"><div class="text-xs font-bold text-indigo-500">Fee Cuci (30%) + Gaji Fix</div><div class="text-lg font-extrabold text-slate-900 mt-0.5">${formatRupiah(totalBase)}</div></div>
-         <div class="bg-emerald-50/75 p-4 rounded-2xl border border-emerald-100 shadow-card"><div class="text-xs font-bold text-emerald-600">Tambahan Uang Makan</div><div class="text-lg font-extrabold text-emerald-700 mt-0.5">+${formatRupiah(totalMeal)}</div></div>
+         <div class="bg-emerald-50/75 p-4 rounded-2xl border border-emerald-100 shadow-card"><div class="text-xs font-bold text-emerald-600">Selisih Uang Makan</div><div class="text-lg font-extrabold ${totalMeal >= 0 ? 'text-emerald-700' : 'text-rose-600'} mt-0.5">${totalMeal >= 0 ? '+' : '-'}${formatRupiah(Math.abs(totalMeal))}</div></div>
          <div class="bg-rose-50/75 p-4 rounded-2xl border border-rose-100 shadow-card"><div class="text-xs font-bold text-rose-500">Potongan Kasbon</div><div class="text-lg font-extrabold text-rose-600 mt-0.5">-${formatRupiah(totalKasbon)}</div></div>
          <div class="force-light-surface p-4 rounded-2xl border shadow-card"><div class="text-xs font-bold text-slate-500">Total Gaji Bersih</div><div class="text-lg font-extrabold text-indigo-600 mt-0.5">${formatRupiah(totalNet)}</div></div>
        </div>
@@ -2909,7 +2909,7 @@ return `
              </div>
              <div class="space-y-1">
                <div class="flex justify-between"><span class="text-slate-500">${sum.isCarwasher ? 'Fee Cuci (30%)' : 'Gaji Pokok'}</span><b>${formatRupiah(sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary)}</b></div>
-               <div class="flex justify-between"><span class="text-slate-500">Tambahan Uang Makan</span><b class="text-emerald-600">+${formatRupiah(sum.totalMealAdded)}</b></div>
+               <div class="flex justify-between"><span class="text-slate-500">${sum.totalMealAdded >= 0 ? 'Sisa Uang Makan' : 'Potongan Lebih Makan'}</span><b class="${sum.totalMealAdded >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${sum.totalMealAdded >= 0 ? '+' : '-'}${formatRupiah(Math.abs(sum.totalMealAdded))}</b></div>
                <div class="flex justify-between"><span class="text-slate-500">Potongan Kasbon</span><b class="text-rose-600">-${formatRupiah(sum.totalKasbon)}</b></div>
              </div>
              <div class="grid grid-cols-2 gap-2 pt-1">
@@ -2928,7 +2928,7 @@ document.getElementById('empDetailSwitcherPills').innerHTML = appState.employees
 document.getElementById('empDetailModalBody').innerHTML = `
        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
          <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-100"><div class="text-indigo-500 font-bold">Gaji / Fee</div><div class="font-extrabold text-sm">${formatRupiah(sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary)}</div></div>
-         <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-100"><div class="text-emerald-600 font-bold">Uang Makan</div><div class="font-extrabold text-sm text-emerald-700">+${formatRupiah(sum.totalMealAdded)}</div></div>
+         <div class="p-3 rounded-xl ${sum.totalMealAdded >= 0 ? 'bg-emerald-50 border-emerald-100' : 'bg-rose-50 border-rose-100'} border"><div class="${sum.totalMealAdded >= 0 ? 'text-emerald-600' : 'text-rose-500'} font-bold">Uang Makan</div><div class="font-extrabold text-sm ${sum.totalMealAdded >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${sum.totalMealAdded >= 0 ? '+' : '-'}${formatRupiah(Math.abs(sum.totalMealAdded))}</div></div>
          <div class="p-3 rounded-xl bg-rose-50 border border-rose-100"><div class="text-rose-500 font-bold">Kasbon</div><div class="font-extrabold text-sm text-rose-600">-${formatRupiah(sum.totalKasbon)}</div></div>
          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500 font-bold">Gaji Bersih</div><div class="font-extrabold text-sm text-indigo-600">${formatRupiah(sum.netSalary)}</div></div>
        </div>
@@ -2946,7 +2946,7 @@ document.getElementById('slipPreviewDocumentBody').innerHTML = `
          <div class="text-center border-b border-slate-100 pb-2"><div class="font-extrabold text-sm">${escapeHtml(appState.settings.appBranding.appName)}</div><div class="text-slate-500">${escapeHtml(appState.settings.appBranding.appSubtitle)}</div></div>
          <div class="flex justify-between"><span>Nama Karyawan</span><b>${escapeHtml(sum.employee.name)}</b></div>
          <div class="flex justify-between"><span>${sum.isCarwasher ? 'Fee Cuci (30%)' : 'Gaji Pokok'}</span><b>${formatRupiah(sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary)}</b></div>
-         <div class="flex justify-between"><span>Sisa Uang Makan</span><b class="text-emerald-600">+${formatRupiah(sum.totalMealAdded)}</b></div>
+         <div class="flex justify-between"><span>${sum.totalMealAdded >= 0 ? 'Sisa Uang Makan' : 'Potongan Lebih Makan'}</span><b class="${sum.totalMealAdded >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${sum.totalMealAdded >= 0 ? '+' : '-'}${formatRupiah(Math.abs(sum.totalMealAdded))}</b></div>
          <div class="flex justify-between"><span>Potongan Kasbon</span><b class="text-rose-600">-${formatRupiah(sum.totalKasbon)}</b></div>
          <div class="flex justify-between pt-2 border-t border-slate-200 text-sm font-extrabold"><span>Total Diterima</span><span class="text-indigo-600">${formatRupiah(sum.netSalary)}</span></div>
        </div>`;
@@ -3107,7 +3107,7 @@ return `
              <button type="submit" class="sm:col-span-3 py-2 rounded-xl brand-btn font-extrabold">+ Catat Uang Makan</button>
            </form>
            ${ownerMode && appState.mealLogs.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.mealLogs.every(m => mealSel.includes(m.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('mealLogs', ${escapeHtml(JSON.stringify(appState.mealLogs.map(m => m.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.mealLogs.length})</span></label>${mealSel.length > 0 ? `<button type="button" onclick="deleteBulkSelected('mealLogs', 'uang makan')" class="px-2.5 py-1 rounded-lg btn-rose font-extrabold">Hapus Terpilih (${mealSel.length})</button>` : ''}</div>` : ''}
-           <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.mealLogs.map(m => { const name = appState.employees.find(e=>e.id===m.employeeId)?.name || 'Pegawai'; const add = Math.max(0, stdMeal - (Number(m.amountTaken)||0)); const checked = mealSel.includes(m.id); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}"><div class="flex items-center gap-2">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('mealLogs', '${escapeJsAttr(m.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<div><b>${escapeHtml(name)}</b> • ${escapeHtml(m.date)}<div class="text-slate-500">Diambil: ${formatRupiah(m.amountTaken)} • Masuk gaji: <b class="text-emerald-600">+${formatRupiah(add)}</b></div></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('MEAL','${escapeJsAttr(m.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
+           <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.mealLogs.map(m => { const name = appState.employees.find(e=>e.id===m.employeeId)?.name || 'Pegawai'; const diff = stdMeal - (Number(m.amountTaken)||0); const checked = mealSel.includes(m.id); return `<div class="px-3 py-2.5 flex justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}"><div class="flex items-center gap-2">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('mealLogs', '${escapeJsAttr(m.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<div><b>${escapeHtml(name)}</b> • ${escapeHtml(m.date)}<div class="text-slate-500">Diambil: ${formatRupiah(m.amountTaken)} • ${diff >= 0 ? `Masuk gaji: <b class="text-emerald-600">+${formatRupiah(diff)}</b>` : `Potong fee: <b class="text-rose-600">-${formatRupiah(Math.abs(diff))}</b>`}</div></div></div><div class="flex items-center gap-1.5"><button type="button" onclick="openEditFinanceModal('MEAL','${escapeJsAttr(m.id)}')" class="p-1.5 rounded-lg bg-amber-50 text-amber-700">${icon('pencil','w-3.5 h-3.5')}</button><button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); renderAll(true);" class="p-1.5 rounded-lg bg-rose-50 text-rose-600">${icon('trash-2','w-3.5 h-3.5')}</button></div></div>`; }).join('')}</div>
          </div>
          <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
            <h3 class="text-sm font-extrabold text-slate-900">Catatan Kasbon Pegawai</h3>
