@@ -76,8 +76,6 @@ color: #0F172A;
 
 .glass-shell {
 background: rgba(255, 255, 255, 0.68);
-backdrop-filter: blur(20px);
--webkit-backdrop-filter: blur(20px);
 border: 1px solid rgba(255, 255, 255, 0.85);
 box-shadow: 0 24px 60px -18px rgba(79, 70, 229, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
@@ -96,9 +94,7 @@ backdrop-filter: blur(12px);
 }
 
 .glass-header {
-background: rgba(255, 255, 255, 0.88);
-backdrop-filter: blur(16px);
--webkit-backdrop-filter: blur(16px);
+background: rgba(255, 255, 255, 0.96);
 border-bottom: 1px solid rgba(196, 181, 253, 0.45);
 }
 
@@ -183,11 +179,11 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 }
 
 @media print {
-  /* Sembunyikan seluruh elemen halaman selain struk & hilangkan tinggi halaman ke-2 */
-  body > *:not(#receiptModal) {
+  /* Mode normal: cetak struk thermal */
+  body:not(.printing-slip) > *:not(#receiptModal) {
     display: none !important;
   }
-  html, body {
+  body:not(.printing-slip) {
     width: 58mm !important; /* Ganti ke 80mm jika memakai kertas 80mm */
     height: auto !important;
     min-height: 0 !important;
@@ -196,7 +192,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
     background: #ffffff !important;
     overflow: visible !important;
   }
-  #receiptModal {
+  body:not(.printing-slip) #receiptModal {
     position: static !important;
     display: block !important;
     background: transparent !important;
@@ -206,7 +202,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
     width: 100% !important;
     height: auto !important;
   }
-  #receiptModal > div {
+  body:not(.printing-slip) #receiptModal > div {
     box-shadow: none !important;
     border: none !important;
     padding: 0 !important;
@@ -214,11 +210,10 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
     max-width: 100% !important;
     border-radius: 0 !important;
   }
-  /* Sembunyikan judul, banner sukses, dan tombol Cetak/Tutup saat diprint */
-  #receiptModal > div > *:not(#receiptPrintArea) {
+  body:not(.printing-slip) #receiptModal > div > *:not(#receiptPrintArea) {
     display: none !important;
   }
-  #receiptPrintArea {
+  body:not(.printing-slip) #receiptPrintArea {
     display: block !important;
     width: 100% !important;
     max-width: 58mm !important; /* Ganti ke 80mm jika memakai kertas 80mm */
@@ -231,6 +226,50 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
     color: #000000 !important;
     font-size: 11px !important;
     line-height: 1.35 !important;
+  }
+
+  /* Mode Slip Gaji PDF: hasil PDF sama persis dengan Preview */
+  body.printing-slip {
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body.printing-slip > *:not(#slipPreviewModal) {
+    display: none !important;
+  }
+  body.printing-slip #slipPreviewModal {
+    position: static !important;
+    display: block !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+  body.printing-slip #slipPreviewModal > div {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border-radius: 0 !important;
+  }
+  body.printing-slip #slipPreviewModal > div > *:not(#slipPreviewDocumentBody) {
+    display: none !important;
+  }
+  body.printing-slip #slipPreviewDocumentBody {
+    display: block !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 }
 </style>
@@ -573,7 +612,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 
 <!-- MODAL PREVIEW SLIP GAJI PDF -->
 <div id="slipPreviewModal" class="fixed inset-0 z-[85] modal-backdrop hidden items-center justify-center p-3 sm:p-4">
-<div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-indigo-100 space-y-4 max-h-[92vh] overflow-y-auto sidebar-scroll-lock">
+<div class="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-indigo-100 space-y-4 max-h-[92vh] overflow-y-auto sidebar-scroll-lock">
 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
 <div>
 <h3 id="slipPreviewTitle" class="text-sm sm:text-base font-extrabold text-slate-900">Slip Gaji</h3>
@@ -583,7 +622,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 </div>
 <div id="slipPreviewDocumentBody" class="text-xs"></div>
 <div class="grid grid-cols-2 gap-2.5 pt-1">
-<button type="button" onclick="window.print()" class="py-2.5 rounded-xl brand-btn text-xs font-extrabold flex items-center justify-center gap-1.5"><span data-icon="printer"></span><span>Cetak / PDF</span></button>
+<button type="button" onclick="printSlipGajiPdf()" class="py-2.5 rounded-xl brand-btn text-xs font-extrabold flex items-center justify-center gap-1.5"><span data-icon="printer"></span><span>Cetak / Simpan PDF</span></button>
 <button type="button" onclick="closeModal('slipPreviewModal')" class="py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50">Tutup</button>
 </div>
 </div>
@@ -3000,19 +3039,157 @@ openModal('employeeDetailModal');
 
 function openSlipPreviewModal(empId) {
 const sum = calculateEmployeeSummary(empId, appState.payrollDateRange);
-const base = buildAutoPdfBaseName(sum.employee.name, appState.payrollDateRange.start, appState.payrollDateRange.end);
+const range = appState.payrollDateRange;
+const periodDisplay = range.start && range.end
+? (range.start === range.end ? range.start : `${range.start} s/d ${range.end}`)
+: (range.start ? `Mulai ${range.start}` : (range.end ? `Sampai ${range.end}` : 'Semua Tanggal'));
+const base = buildAutoPdfBaseName(sum.employee.name, range.start, range.end);
+const feePct = Number(appState.settings?.washerFeePercent) || 30;
+const appLogo = appState.settings?.appBranding?.appLogo || '';
+
 document.getElementById('slipPreviewTitle').textContent = `Slip Gaji — ${sum.employee.name}`;
 document.getElementById('slipPreviewSubtitle').textContent = `${base}.pdf`;
+
+const jobsHtml = sum.isCarwasher && sum.jobs.length > 0 ? `
+  <div class="space-y-1.5 pt-2">
+    <div class="font-extrabold text-slate-800 uppercase tracking-wide text-[11px]">Rincian Pekerjaan &amp; Fee Cuci (${feePct}%)</div>
+    <div class="border border-slate-200 rounded-xl overflow-hidden">
+      <table class="w-full text-left text-[11px]">
+        <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+          <tr>
+            <th class="py-1.5 px-2.5">Tgl</th>
+            <th class="py-1.5 px-2.5">Layanan / Kendaraan</th>
+            <th class="py-1.5 px-2.5 text-center">Bagi</th>
+            <th class="py-1.5 px-2.5 text-right">Fee Diterima</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${sum.jobs.map(j => `
+            <tr>
+              <td class="py-1.5 px-2.5 whitespace-nowrap">${escapeHtml(j.date)}</td>
+              <td class="py-1.5 px-2.5">
+                <div class="font-bold text-slate-800">${escapeHtml(j.serviceNames)}</div>
+                <div class="text-slate-400">${escapeHtml(j.carBrand || j.plateNumber)}</div>
+              </td>
+              <td class="py-1.5 px-2.5 text-center">${j.washerCount}</td>
+              <td class="py-1.5 px-2.5 text-right font-bold text-indigo-700">${formatRupiah(j.share)}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>` : '';
+
+const mealsHtml = sum.meals.length > 0 ? `
+  <div class="space-y-1.5 pt-2">
+    <div class="font-extrabold text-slate-800 uppercase tracking-wide text-[11px]">Rincian Uang Makan Harian</div>
+    <div class="border border-slate-200 rounded-xl overflow-hidden">
+      <table class="w-full text-left text-[11px]">
+        <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+          <tr>
+            <th class="py-1.5 px-2.5">Tanggal</th>
+            <th class="py-1.5 px-2.5 text-right">Standar</th>
+            <th class="py-1.5 px-2.5 text-right">Diambil</th>
+            <th class="py-1.5 px-2.5 text-right">Selisih</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${sum.meals.map(m => `
+            <tr>
+              <td class="py-1.5 px-2.5">${escapeHtml(m.date)}</td>
+              <td class="py-1.5 px-2.5 text-right">${formatRupiah(m.standardMeal)}</td>
+              <td class="py-1.5 px-2.5 text-right">${formatRupiah(m.amountTaken)}</td>
+              <td class="py-1.5 px-2.5 text-right font-bold ${m.addedToSalary >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${m.addedToSalary >= 0 ? '+' : '-'}${formatRupiah(Math.abs(m.addedToSalary))}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>` : '';
+
+const kasbonsHtml = sum.kasbons.length > 0 ? `
+  <div class="space-y-1.5 pt-2">
+    <div class="font-extrabold text-slate-800 uppercase tracking-wide text-[11px]">Rincian Potongan Kasbon</div>
+    <div class="border border-slate-200 rounded-xl overflow-hidden">
+      <table class="w-full text-left text-[11px]">
+        <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+          <tr>
+            <th class="py-1.5 px-2.5">Tanggal</th>
+            <th class="py-1.5 px-2.5 text-right">Nominal Kasbon</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${sum.kasbons.map(k => `
+            <tr>
+              <td class="py-1.5 px-2.5">${escapeHtml(k.date)}</td>
+              <td class="py-1.5 px-2.5 text-right font-bold text-rose-600">-${formatRupiah(k.amount)}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>` : '';
+
 document.getElementById('slipPreviewDocumentBody').innerHTML = `
-       <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2">
-         <div class="text-center border-b border-slate-100 pb-2"><div class="font-extrabold text-sm">${escapeHtml(appState.settings.appBranding.appName)}</div><div class="text-slate-500">${escapeHtml(appState.settings.appBranding.appSubtitle)}</div></div>
-         <div class="flex justify-between"><span>Nama Karyawan</span><b>${escapeHtml(sum.employee.name)}</b></div>
-         <div class="flex justify-between"><span>${sum.isCarwasher ? 'Fee Cuci (30%)' : 'Gaji Pokok'}</span><b>${formatRupiah(sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary)}</b></div>
-         <div class="flex justify-between"><span>${sum.totalMealAdded >= 0 ? 'Sisa Uang Makan' : 'Potongan Lebih Makan'}</span><b class="${sum.totalMealAdded >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${sum.totalMealAdded >= 0 ? '+' : '-'}${formatRupiah(Math.abs(sum.totalMealAdded))}</b></div>
-         <div class="flex justify-between"><span>Potongan Kasbon</span><b class="text-rose-600">-${formatRupiah(sum.totalKasbon)}</b></div>
-         <div class="flex justify-between pt-2 border-t border-slate-200 text-sm font-extrabold"><span>Total Diterima</span><span class="text-indigo-600">${formatRupiah(sum.netSalary)}</span></div>
-       </div>`;
+  <div class="p-4 sm:p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
+    <div class="flex items-center justify-between gap-3 border-b-2 border-indigo-600 pb-3">
+      <div class="flex items-center gap-3">
+        ${appLogo ? `<img src="${escapeHtml(appLogo)}" alt="Logo" class="w-11 h-11 rounded-xl object-cover border border-slate-200" />` : `<div class="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center">${icon('sparkles','w-5 h-5')}</div>`}
+        <div>
+          <div class="font-extrabold text-base text-slate-900 leading-tight">${escapeHtml(appState.settings.appBranding.appName)}</div>
+          <div class="text-slate-500 text-xs">${escapeHtml(appState.settings.appBranding.appSubtitle)}</div>
+        </div>
+      </div>
+      <div class="text-right">
+        <div class="font-extrabold text-sm text-indigo-700 uppercase">Slip Gaji Karyawan</div>
+        <div class="text-[11px] text-slate-500">Periode: ${escapeHtml(periodDisplay)}</div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+      <div><span class="text-slate-500">Nama Karyawan:</span> <b class="text-slate-900">${escapeHtml(sum.employee.name)}</b></div>
+      <div><span class="text-slate-500">Jabatan:</span> <b class="text-slate-900">${sum.isCarwasher ? `Carwasher (Fee ${feePct}%)` : 'Kasir (Gaji Tetap)'}</b></div>
+      <div><span class="text-slate-500">Tanggal Cetak:</span> <b>${getSystemDateStr()} ${getSystemTimeStr()}</b></div>
+      <div><span class="text-slate-500">Uang Makan:</span> <b>${sum.mealEnabled ? `Aktif (${formatRupiah(sum.stdMeal)}/hari)` : 'Tidak Aktif'}</b></div>
+    </div>
+
+    <div class="space-y-1.5 p-3.5 rounded-xl border border-slate-200 text-xs">
+      <div class="flex justify-between">
+        <span class="text-slate-600">${sum.isCarwasher ? `Total Fee Cuci (${feePct}%) • ${sum.jobs.length} layanan` : 'Gaji Pokok'}</span>
+        <b>${formatRupiah(sum.isCarwasher ? sum.totalWashFee : sum.fixedSalary)}</b>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-600">${sum.totalMealAdded >= 0 ? 'Sisa Uang Makan (Ditambahkan)' : 'Potongan Kelebihan Uang Makan'}</span>
+        <b class="${sum.totalMealAdded >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${sum.totalMealAdded >= 0 ? '+' : '-'}${formatRupiah(Math.abs(sum.totalMealAdded))}</b>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-slate-600">Total Potongan Kasbon (${sum.kasbons.length} catatan)</span>
+        <b class="text-rose-600">-${formatRupiah(sum.totalKasbon)}</b>
+      </div>
+      <div class="flex justify-between pt-2.5 mt-1 border-t border-slate-200 text-sm font-extrabold">
+        <span class="text-slate-900">TOTAL GAJI BERSIH DITERIMA</span>
+        <span class="text-indigo-700">${formatRupiah(sum.netSalary)}</span>
+      </div>
+    </div>
+
+    ${jobsHtml}
+    ${mealsHtml}
+    ${kasbonsHtml}
+  </div>`;
 openModal('slipPreviewModal');
+}
+
+function printSlipGajiPdf() {
+const oldTitle = document.title;
+const subtitleEl = document.getElementById('slipPreviewSubtitle');
+const pdfName = (subtitleEl?.textContent || 'Slip_Gaji.pdf').replace(/\.pdf$/i, '');
+document.title = pdfName;
+document.body.classList.add('printing-slip');
+const cleanup = () => {
+document.body.classList.remove('printing-slip');
+document.title = oldTitle;
+window.removeEventListener('afterprint', cleanup);
+};
+window.addEventListener('afterprint', cleanup);
+window.print();
+setTimeout(cleanup, 1500);
 }
 
 function buildProfitLossPage() {
