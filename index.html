@@ -675,7 +675,7 @@ const SUPABASE_ROW_ID = 'ombak_main';
 // Isi sekali dengan Project URL & Publishable Key (Anon Key) dari Supabase
 // Agar setiap device baru/berbeda langsung terhubung Realtime secara otomatis
 const DEFAULT_SUPABASE_URL = 'https://udvzuaiiogghrgztwwwb.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_2c5qeVAWImhO36GlNN2k3A_cg7fonbP';
+const DEFAULT_SUPABASE_ANON_KEY = 'PASTE_PUBLISHABLE_KEY_ANDA_DI_SINI';
 
 function formatRupiah(n) {
 const num = Math.round(Number(n) || 0);
@@ -2319,6 +2319,17 @@ paymentMethod: method, cashReceived: received, cashChange: Math.max(0, received 
 items: appState.cart.items.map(i => ({ ...i, washerIds: [...i.washerIds] }))
 };
 appState.transactions.unshift(trx);
+// Tandai tiket karpet menjadi LUNAS saat di-checkout
+trx.items.forEach(it => {
+if (it.carpetOrderId) {
+const crp = (appState.carpetOrders || []).find(o => o.id === it.carpetOrderId);
+if (crp) {
+crp.status = 'LUNAS';
+crp.paidTrxId = trxId;
+crp.washerIds = Array.isArray(it.washerIds) ? [...it.washerIds] : (crp.washerIds || []);
+}
+}
+});
 if (appState.cart.editingCarQueueId) {
 const oldQueueId = appState.cart.editingCarQueueId;
 if (!appState.deletedIds || typeof appState.deletedIds !== 'object') appState.deletedIds = {};
