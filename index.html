@@ -3339,6 +3339,7 @@ return `
                <div><label class="block font-bold text-slate-600 mb-1">Nama Toko di Struk</label><input id="setStoreName" type="text" value="${escapeHtml(r.storeName)}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
                <div><label class="block font-bold text-slate-600 mb-1">No. Telp Struk</label><input id="setStorePhone" type="text" value="${escapeHtml(r.phone)}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
                <div class="sm:col-span-2"><label class="block font-bold text-slate-600 mb-1">Alamat Struk</label><input id="setStoreAddr" type="text" value="${escapeHtml(r.address)}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
+               <div class="sm:col-span-2"><label class="block font-bold text-slate-600 mb-1">Footer Struk (Ucapan Terima Kasih)</label><input id="setStoreFooter" type="text" value="${escapeHtml(r.footer)}" placeholder="Terima kasih atas kunjungan Anda!" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
                <div><label class="block font-bold text-slate-600 mb-1">Uang Makan / Hari (Rp)</label><input id="setStdMeal" type="number" min="0" step="1000" value="${Number(appState.settings.standardDailyMeal)||15000}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
                <div><label class="block font-bold text-slate-600 mb-1">Persen Fee Cuci (%)</label><input id="setFeePct" type="number" min="0" max="100" value="${Number(appState.settings.washerFeePercent)||30}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
              </div>
@@ -3418,6 +3419,7 @@ appState.settings.appBranding.appSubtitle = document.getElementById('setAppSub')
 appState.settings.receipt.storeName = document.getElementById('setStoreName').value.trim();
 appState.settings.receipt.phone = document.getElementById('setStorePhone').value.trim();
 appState.settings.receipt.address = document.getElementById('setStoreAddr').value.trim();
+appState.settings.receipt.footer = document.getElementById('setStoreFooter').value.trim();
 appState.settings.standardDailyMeal = Number(document.getElementById('setStdMeal').value) || 15000;
 appState.settings.washerFeePercent = Number(document.getElementById('setFeePct').value) || 30;
 syncAction(); renderAll(true); showToast('Identitas aplikasi & struk disimpan!');
