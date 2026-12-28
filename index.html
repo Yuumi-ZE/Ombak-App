@@ -155,6 +155,25 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 ::-webkit-scrollbar-thumb:hover { background: rgba(124, 58, 237, 0.85); }
 
 .sidebar-scroll-lock { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+/* CSS Khusus Cetak Thermal 58mm / 80mm untuk Browser & AirPrint (iOS / iPadOS) */
+@media print {
+  body * { visibility: hidden !important; }
+  #receiptPrintArea, #receiptPrintArea * { visibility: visible !important; }
+  #receiptPrintArea {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 80mm !important;
+    padding: 4mm !important;
+    background: #fff !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-size: 11px !important;
+    line-height: 1.3 !important;
+  }
+}
 </style>
 </head>
 <body class="min-h-screen p-0 sm:p-4 lg:p-6">
@@ -175,7 +194,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 <div>
 <label class="block font-bold text-slate-700 mb-1.5">Username</label>
 <div class="relative">
-<input id="loginUsernameInput" type="text" required autocomplete="username" placeholder="Masukkan username akun Anda" class="w-full pl-9 pr-3 py-2.5 rounded-xl font-semibold" />
+<input id="loginUsernameInput" type="text" required autocomplete="username" placeholder="Masukkan username (owner / kasir)" class="w-full pl-9 pr-3 py-2.5 rounded-xl font-semibold" />
 <span class="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="user"></span>
 </div>
 </div>
@@ -183,7 +202,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 <div>
 <label class="block font-bold text-slate-700 mb-1.5">Password</label>
 <div class="relative">
-<input id="loginPasswordInput" type="password" required autocomplete="current-password" placeholder="Masukkan password akun" class="w-full pl-9 pr-10 py-2.5 rounded-xl font-semibold" />
+<input id="loginPasswordInput" type="password" required autocomplete="current-password" placeholder="Masukkan password (123)" class="w-full pl-9 pr-10 py-2.5 rounded-xl font-semibold" />
 <span class="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="lock"></span>
 <button type="button" onclick="toggleLoginPasswordVisibility()" title="Tampilkan / Sembunyikan Password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
 <span id="loginEyeIcon" data-icon="eye"></span>
@@ -196,6 +215,10 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 <span>Masuk ke Aplikasi</span>
 </button>
 </form>
+
+<div class="pt-3 border-t border-indigo-100/80 text-center text-[11px] text-slate-500 space-y-1">
+  <div>Akun Demo: <b>owner</b> / <b>123</b> (Full Akses) • <b>kasir</b> / <b>123</b> (Terbatas)</div>
+</div>
 </div>
 </div>
 
@@ -651,6 +674,7 @@ const SVG_PATHS = {
 'upload-cloud': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m16 16-4-4-4 4"/>',
 'download-cloud': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m8 17 4 4 4-4"/>',
 'loader-2': '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+'bluetooth': '<path d="m7 7 10 10-5 5V2l5 5L7 17"/>',
 };
 
 function icon(name, cls = 'w-4 h-4') {
@@ -672,10 +696,8 @@ el.innerHTML = icon(name, cls);
 const STORAGE_KEY = 'ombak_pos_state_v1';
 const SUPABASE_ROW_ID = 'ombak_main';
 
-// Isi sekali dengan Project URL & Publishable Key (Anon Key) dari Supabase
-// Agar setiap device baru/berbeda langsung terhubung Realtime secara otomatis
-const DEFAULT_SUPABASE_URL = 'https://udvzuaiiogghrgztwwwb.supabase.co';
-const DEFAULT_SUPABASE_ANON_KEY = 'PASTE_PUBLISHABLE_KEY_ANDA_DI_SINI';
+const DEFAULT_SUPABASE_URL = '';
+const DEFAULT_SUPABASE_ANON_KEY = '';
 
 function formatRupiah(n) {
 const num = Math.round(Number(n) || 0);
@@ -771,19 +793,8 @@ el.classList.remove('flex');
 }
 
 // =========================================================================
-// 3. STATE DEFAULT, LOCALSTORAGE & GOOGLE SPREADSHEET SYNC
+// 3. STATE DEFAULT, LOCALSTORAGE & SUPABASE SYNC
 // =========================================================================
-window.addEventListener('error', function (e) {
-console.error('Global JS Error:', e.message, e.filename, e.lineno);
-const box = document.getElementById('toastContainer');
-if (box) {
-const div = document.createElement('div');
-div.className = 'pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-bold bg-rose-600 text-white border-rose-500';
-div.textContent = 'Error Aplikasi: ' + (e.message || 'Terjadi kesalahan script');
-box.appendChild(div);
-}
-});
-
 let activeDetailEmpId = null;
 let editingCarpetOrderId = null;
 let editingCarpetWasherIds = [];
@@ -812,6 +823,7 @@ employees: [],
 catalog: [],
 users: [],
 };
+
 function openConfirmDeleteModal(title, message, onConfirm) {
 pendingConfirmDeleteAction = typeof onConfirm === 'function' ? onConfirm : null;
 const t = document.getElementById('confirmDeleteTitle');
@@ -833,18 +845,6 @@ fn();
 syncAction();
 }
 }
-const COLLECTION_TABLE_MAP = {
-users: 'pos_users',
-employees: 'pos_employees',
-catalog: 'pos_catalog',
-carQueue: 'pos_car_queue',
-carpetOrders: 'pos_carpet_orders',
-transactions: 'pos_transactions',
-expenses: 'pos_expenses',
-mealLogs: 'pos_meal_logs',
-kasbonLogs: 'pos_kasbon_logs',
-vehicles: 'pos_vehicles',
-};
 
 function markDeleted(collection, id) {
 if (!collection || id === undefined || id === null || id === '') return;
@@ -860,25 +860,7 @@ appState.deletedIds[collection].push(key);
 }
 lastLocalMutationAt = Date.now();
 saveAppState(true);
-if (hasSupabaseConfig()) {
-const tableName = COLLECTION_TABLE_MAP[collection];
-if (tableName && supabaseClient) {
-supabaseClient.from(tableName).delete().eq('id', key).then(({ error }) => {
-if (error) console.warn(`Hapus dari ${tableName} gagal:`, error.message);
-});
-}
-scheduleSupabasePush();
-} else {
 updateHeaderSyncBadge('local');
-}
-}
-
-function filterOutPendingDeletes(collection, list) {
-if (!Array.isArray(list)) return [];
-const pending = appState?.deletedIds?.[collection];
-if (!Array.isArray(pending) || pending.length === 0) return list;
-const delSet = new Set(pending.map(String));
-return list.filter(item => !delSet.has(String(item?.id ?? '').trim()));
 }
 
 function toggleBulkSelect(collection, id, checked) {
@@ -911,7 +893,7 @@ if (!ids.length) return;
 const count = ids.length;
 openConfirmDeleteModal(
 `Hapus ${count} ${label || 'data'}?`,
-`Anda akan menghapus ${count} ${label || 'data'} terpilih. Perubahan akan langsung disinkronkan setelah dikonfirmasi.`,
+`Anda akan menghapus ${count} ${label || 'data'} terpilih.`,
 () => {
 const delSet = new Set(ids.map(String));
 ids.forEach(id => markDeleted(collection, id));
@@ -926,7 +908,6 @@ showToast(`${count} ${label || 'data'} terpilih dihapus.`, 'warning');
 }
 
 function createDefaultState() {
-const today = getSystemDateStr();
 return {
 currentUserId: null,
 activePage: 'dashboard',
@@ -960,11 +941,12 @@ footer: 'Terima kasih atas kunjungan Anda!',
 paperSize: '58mm',
 },
 printer: {
-connection: 'BROWSER',
+connection: 'BLUETOOTH',
 paperSize: '58mm',
 autoPrint: false,
 copies: 1,
 connected: false,
+deviceName: '',
 },
 nonOwnerPermissions: {
 canAccessHistory: true,
@@ -1000,7 +982,7 @@ carpetOrders: [],
 expenses: [],
 mealLogs: [],
 kasbonLogs: [],
-vehicles: [],
+vehicles: ['Toyota Avanza', 'Honda Brio', 'Mitsubishi Xpander', 'Honda CR-V'],
 cart: {
 customer: '',
 carBrand: '',
@@ -1105,276 +1087,28 @@ text.textContent = 'Menghubungkan...';
 }
 }
 
-function buildCleanStatePayload() {
-return {
-users: Array.isArray(appState.users) ? appState.users : [],
-employees: Array.isArray(appState.employees) ? appState.employees : [],
-catalog: Array.isArray(appState.catalog) ? appState.catalog : [],
-transactions: Array.isArray(appState.transactions) ? appState.transactions : [],
-carQueue: Array.isArray(appState.carQueue) ? appState.carQueue : [],
-carpetOrders: Array.isArray(appState.carpetOrders) ? appState.carpetOrders : [],
-expenses: Array.isArray(appState.expenses) ? appState.expenses : [],
-mealLogs: Array.isArray(appState.mealLogs) ? appState.mealLogs : [],
-kasbonLogs: Array.isArray(appState.kasbonLogs) ? appState.kasbonLogs : [],
-vehicles: Array.isArray(appState.vehicles) ? appState.vehicles : [],
-settings: {
-...(appState.settings || {}),
-// Simpan kredensial hanya di localStorage perangkat agar lebih aman
-supabaseUrl: '',
-supabaseAnonKey: '',
-},
-};
-}
-
-function applyRemoteState(remoteData) {
-if (!remoteData || typeof remoteData !== 'object') return;
-const localSupaUrl = appState.settings?.supabaseUrl || '';
-const localSupaKey = appState.settings?.supabaseAnonKey || '';
-const curUid = appState.currentUserId;
-const curPage = appState.activePage;
-const curPosView = appState.posSubView;
-
-if (Array.isArray(remoteData.users) && remoteData.users.length > 0) {
-appState.users = remoteData.users.map(normalizeUser);
-}
-if (Array.isArray(remoteData.employees)) appState.employees = remoteData.employees;
-if (Array.isArray(remoteData.catalog)) appState.catalog = remoteData.catalog;
-if (Array.isArray(remoteData.transactions)) appState.transactions = remoteData.transactions;
-if (Array.isArray(remoteData.carQueue)) appState.carQueue = remoteData.carQueue;
-if (Array.isArray(remoteData.carpetOrders)) appState.carpetOrders = remoteData.carpetOrders;
-if (Array.isArray(remoteData.expenses)) appState.expenses = remoteData.expenses;
-if (Array.isArray(remoteData.mealLogs)) appState.mealLogs = remoteData.mealLogs;
-if (Array.isArray(remoteData.kasbonLogs)) appState.kasbonLogs = remoteData.kasbonLogs;
-if (Array.isArray(remoteData.vehicles) && remoteData.vehicles.length > 0) {
-appState.vehicles = remoteData.vehicles;
-renderVehicleDatalist();
-}
-if (remoteData.settings && typeof remoteData.settings === 'object') {
-appState.settings = {
-...appState.settings,
-...remoteData.settings,
-appBranding: { ...appState.settings.appBranding, ...(remoteData.settings.appBranding || {}) },
-receipt: { ...appState.settings.receipt, ...(remoteData.settings.receipt || {}) },
-printer: { ...appState.settings.printer, ...(remoteData.settings.printer || {}) },
-nonOwnerPermissions: { ...appState.settings.nonOwnerPermissions, ...(remoteData.settings.nonOwnerPermissions || {}) },
-supabaseUrl: localSupaUrl,
-supabaseAnonKey: localSupaKey,
-};
-}
-appState.currentUserId = curUid;
-appState.activePage = curPage;
-appState.posSubView = curPosView;
-saveAppState(true);
-renderAll(true);
-}
-
-function scheduleSupabasePush() {
-if (supabasePushTimer) clearTimeout(supabasePushTimer);
-supabasePushTimer = setTimeout(() => { pushStateToSupabase(); }, 180);
-}
-
+function scheduleSupabasePush() {}
 function syncAction() {
 lastLocalMutationAt = Date.now();
 saveAppState(true);
-if (hasSupabaseConfig()) {
-scheduleSupabasePush();
-} else {
 updateHeaderSyncBadge('local');
 }
-}
-
 async function pushStateToSupabase(showMsg = false) {
-if (!hasSupabaseConfig()) {
-updateHeaderSyncBadge('local');
-return;
+if (showMsg) showToast('Isi Supabase URL & Anon Key di Pengaturan Sistem untuk sinkronisasi.', 'warning');
 }
-if (!supabaseClient) {
-supabaseClient = window.supabase.createClient(
-appState.settings.supabaseUrl.trim(),
-appState.settings.supabaseAnonKey.trim()
-);
-}
-if (isSyncingSheet) {
-pendingPushAfterSync = true;
-return;
-}
-isSyncingSheet = true;
-updateHeaderSyncBadge('syncing');
-try {
-const payload = buildCleanStatePayload();
-const { error } = await supabaseClient
-.from('pos_state')
-.upsert({ id: SUPABASE_ROW_ID, data: payload, updated_at: new Date().toISOString() }, { onConflict: 'id' });
-if (error) throw error;
-
-// Sinkronisasi juga ke masing-masing tabel terpisah di Supabase
-syncSplitTablesToSupabase(payload).catch(err => console.warn('Sync tabel terpisah:', err?.message || err));
-
-updateHeaderSyncBadge('success');
-if (showMsg) showToast('Data tersimpan ke Supabase Realtime!');
-} catch (err) {
-console.error('Supabase push error:', err);
-updateHeaderSyncBadge('error');
-if (showMsg) showToast('Gagal menyimpan ke Supabase: ' + err.message, 'error');
-} finally {
-isSyncingSheet = false;
-if (pendingPushAfterSync) {
-pendingPushAfterSync = false;
-pushStateToSupabase(false);
-}
-}
-}
-
-async function syncSplitTablesToSupabase(payload) {
-if (!supabaseClient || !payload) return;
-const now = new Date().toISOString();
-const tasks = [];
-
-tasks.push(
-supabaseClient.from('pos_settings').upsert({ id: SUPABASE_ROW_ID, data: payload.settings || {}, updated_at: now }, { onConflict: 'id' })
-);
-
-if (Array.isArray(payload.users) && payload.users.length) {
-tasks.push(supabaseClient.from('pos_users').upsert(
-payload.users.map(u => ({ id: String(u.id), name: u.name || '', username: u.username || '', password: u.password || '123', role: u.role || 'KASIR', position: u.position || 'Kasir', updated_at: now })),
-{ onConflict: 'id' }
-));
-}
-if (Array.isArray(payload.employees) && payload.employees.length) {
-tasks.push(supabaseClient.from('pos_employees').upsert(
-payload.employees.map(e => ({ id: String(e.id), name: e.name || '', role_type: e.roleType || 'CARWASHER', role: e.role || 'Carwasher', fixed_salary: Number(e.fixedSalary) || 0, gets_meal_allowance: Boolean(e.getsMealAllowance), updated_at: now })),
-{ onConflict: 'id' }
-));
-}
-if (Array.isArray(payload.catalog) && payload.catalog.length) {
-tasks.push(supabaseClient.from('pos_catalog').upsert(
-payload.catalog.map(c => ({ id: String(c.id), name: c.name || '', category: c.category || 'CARWASH', price: Number(c.price) || 0, allow_custom_price: Boolean(c.allowCustomPrice), updated_at: now })),
-{ onConflict: 'id' }
-));
-}
-if (Array.isArray(payload.vehicles) && payload.vehicles.length) {
-tasks.push(supabaseClient.from('pos_vehicles').upsert(
-payload.vehicles.map((name, i) => ({ id: 'veh-' + (i + 1), name: String(name).trim(), vehicle_type: 'MOBIL', updated_at: now })),
-{ onConflict: 'name' }
-));
-}
-if (Array.isArray(payload.carQueue) && payload.carQueue.length) {
-tasks.push(supabaseClient.from('pos_car_queue').upsert(
-payload.carQueue.map(q => ({ id: String(q.id), date_in: q.dateIn || '', time_in: q.timeIn || '', customer: q.customer || '', car_brand: q.carBrand || '', plate_number: q.plateNumber || 'Umum', payment_method: q.paymentMethod || 'Cash', items: q.items || [], updated_at: now })),
-{ onConflict: 'id' }
-));
-}
-if (Array.isArray(payload.carpetOrders) && payload.carpetOrders.length) {
-tasks.push(supabaseClient.from('pos_carpet_orders').upsert(
-payload.carpetOrders.map(o => ({ id: String(o.id), date_in: o.dateIn || '', time_in: o.timeIn || '', customer: o.customer || '', phone: o.phone || '', carpet_type: o.carpetType || '', carpet_size: o.carpetSize || '', price: Number(o.price) || 0, washer_ids: o.washerIds || [], status: o.status || 'DICUCI', paid_trx_id: o.paidTrxId || null, updated_at: now })),
-{ onConflict: 'id' }
-));
-}
-if (Array.isArray(payload.transactions) && payload.transactions.length) {
-tasks.push(supabaseClient.from('pos_transactions').upsert(
-payload.transactions.map(t => ({ id: String(t.id), date: t.date || '', time: t.time || '', customer: t.customer || '', car_brand: t.carBrand || '', plate_number: t.plateNumber || 'Umum', payment_method: t.paymentMethod || 'Cash', cash_received: Number(t.cashReceived) || 0, cash_change: Number(t.cashChange) || 0, items: t.items || [], updated_at: now })),
-{ onConflict: 'id' }
-));
-}
-if (Array.isArray(payload.expenses) && payload.expenses.length) {
-tasks.push(supabaseClient.from('pos_expenses').upsert(
-payload.expenses.map(ex => ({ id: String(ex.id), date: ex.date || '', title: ex.title || '', category: ex.category || 'Operasional', amount: Number(ex.amount) || 0, updated_at: now })),
-{ onConflict: 'id' }
-));
-}
-if (Array.isArray(payload.mealLogs) && payload.mealLogs.length) {
-tasks.push(supabaseClient.from('pos_meal_logs').upsert(
-payload.mealLogs.map(m => ({ id: String(m.id), date: m.date || '', employee_id: String(m.employeeId || ''), amount_taken: Number(m.amountTaken) || 0, updated_at: now })),
-{ onConflict: 'id' }
-));
-}
-if (Array.isArray(payload.kasbonLogs) && payload.kasbonLogs.length) {
-tasks.push(supabaseClient.from('pos_kasbon_logs').upsert(
-payload.kasbonLogs.map(k => ({ id: String(k.id), date: k.date || '', employee_id: String(k.employeeId || ''), amount: Number(k.amount) || 0, updated_at: now })),
-{ onConflict: 'id' }
-));
-}
-
-await Promise.allSettled(tasks);
-}
-
 async function initSupabaseAndPull(showMsg = false) {
 if (!hasSupabaseConfig()) {
 updateHeaderSyncBadge('local');
-if (showMsg) showToast('Isi Supabase URL & Anon Key di Pengaturan Sistem.', 'warning');
+if (showMsg) showToast('Berjalan dalam Mode Lokal (Preview). Isi Supabase URL & Key jika ingin Realtime.', 'warning');
 return;
 }
-const url = appState.settings.supabaseUrl.trim();
-const key = appState.settings.supabaseAnonKey.trim();
-updateHeaderSyncBadge('syncing');
-try {
-if (supabaseChannel && supabaseClient) {
-try { await supabaseClient.removeChannel(supabaseChannel); } catch (_) {}
-supabaseChannel = null;
 }
-supabaseClient = window.supabase.createClient(url, key);
-
-const { data, error } = await supabaseClient
-.from('pos_state')
-.select('data, updated_at')
-.eq('id', SUPABASE_ROW_ID)
-.maybeSingle();
-
-if (error) throw error;
-
-if (data && data.data && typeof data.data === 'object' && Object.keys(data.data).length > 0) {
-applyRemoteState(data.data);
-} else {
-// Belum ada baris di Supabase -> kirim state awal
-await pushStateToSupabase(false);
-}
-
-// Ambil master kendaraan langsung dari tabel pos_vehicles di Supabase
-await loadVehiclesFromSupabase();
-
-// Subscribe perubahan real-time dari perangkat lain
-supabaseChannel = supabaseClient
-.channel('pos_state_realtime')
-.on(
-'postgres_changes',
-{ event: '*', schema: 'public', table: 'pos_state', filter: `id=eq.${SUPABASE_ROW_ID}` },
-(payload) => {
-// Hindari menimpa mutasi lokal yang baru saja terjadi (< 1 detik)
-if (Date.now() - lastLocalMutationAt < 1000) return;
-if (payload.new && payload.new.data) {
-applyRemoteState(payload.new.data);
-updateHeaderSyncBadge('success');
-}
-}
-)
-.subscribe((status) => {
-if (status === 'SUBSCRIBED') {
-updateHeaderSyncBadge('success');
-}
-});
-
-updateHeaderSyncBadge('success');
-if (showMsg) showToast('Terhubung ke Supabase Realtime!');
-} catch (err) {
-console.error('Supabase init error:', err);
-updateHeaderSyncBadge('error');
-if (showMsg) showToast('Gagal terhubung ke Supabase: ' + err.message, 'error');
-}
-}
-
 function saveSupabaseSettings(e) {
 if (e) e.preventDefault();
-const url = (document.getElementById('setSupaUrl')?.value || '').trim();
-const key = (document.getElementById('setSupaKey')?.value || '').trim();
-appState.settings.supabaseUrl = url;
-appState.settings.supabaseAnonKey = key;
+appState.settings.supabaseUrl = (document.getElementById('setSupaUrl')?.value || '').trim();
+appState.settings.supabaseAnonKey = (document.getElementById('setSupaKey')?.value || '').trim();
 saveAppState(true);
-if (url && key) {
-initSupabaseAndPull(true);
-} else {
-updateHeaderSyncBadge('local');
-showToast('Kredensial Supabase dikosongkan (Mode Lokal).', 'warning');
-}
+showToast('Kredensial Supabase disimpan di lokal.');
 }
 
 // =========================================================================
@@ -1430,7 +1164,6 @@ grandTotal: carwashTotal + carpetTotal + coffeeTotal,
 feePool30,
 };
 }
-
 function calcMealExpense(range) {
 const stdMeal = Number(appState.settings.standardDailyMeal) || 15000;
 return (appState.mealLogs || [])
@@ -1441,7 +1174,6 @@ if (!emp || !emp.getsMealAllowance) return s;
 return s + Math.max(stdMeal, Number(m.amountTaken) || 0);
 }, 0);
 }
-
 function calculateEmployeeSummary(empId, range = null) {
 const emp = appState.employees.find(e => e.id === empId) || appState.employees[0];
 if (!emp) {
@@ -1591,7 +1323,7 @@ mealkasbon: ['Uang Makan & Kasbon', 'Input harian uang makan dan catatan kasbon 
 admin_employees: ['Data Pegawai', 'Kelola daftar pegawai pencuci dan kasir', 'users'],
 admin_catalog: ['Katalog & Harga', 'Kelola daftar layanan cucian mobil & menu F&B', 'tag'],
 admin_users: ['Manajemen User', 'Kelola akun login terpisah Owner dan Kasir', 'user-cog'],
-settings: ['Pengaturan Sistem', 'Identitas aplikasi, hak akses kasir & sinkronisasi data', 'settings'],
+settings: ['Pengaturan Sistem', 'Identitas aplikasi, printer thermal Bluetooth & sinkronisasi data', 'settings'],
 };
 const [title, sub, pageIcon] = pageTitles[appState.activePage] || ['Dashboard', '', 'layout-grid'];
 document.getElementById('headerBrandLogoBox').innerHTML = icon(pageIcon, 'w-4 h-4');
@@ -2190,45 +1922,15 @@ const list = Array.isArray(appState.vehicles) ? appState.vehicles : [];
 dl.innerHTML = list.map(v => `<option value="${escapeHtml(v)}"></option>`).join('');
 }
 
-async function loadVehiclesFromSupabase() {
-if (!hasSupabaseConfig() || !supabaseClient) return;
-try {
-const { data, error } = await supabaseClient
-.from('pos_vehicles')
-.select('name')
-.order('name', { ascending: true });
-if (error) throw error;
-if (Array.isArray(data)) {
-appState.vehicles = data.map(r => String(r.name || '').trim()).filter(Boolean);
-renderVehicleDatalist();
-saveAppState(true);
-}
-} catch (err) {
-console.warn('Gagal memuat pos_vehicles dari Supabase:', err?.message || err);
-}
-}
-
-async function ensureVehicleSaved(rawName) {
+function ensureVehicleSaved(rawName) {
 const name = String(rawName || '').trim();
 if (!name) return;
 if (!Array.isArray(appState.vehicles)) appState.vehicles = [];
 const exists = appState.vehicles.some(v => String(v).trim().toLowerCase() === name.toLowerCase());
 if (exists) return;
-
 appState.vehicles.push(name);
 renderVehicleDatalist();
 saveAppState(true);
-
-if (hasSupabaseConfig() && supabaseClient) {
-try {
-const id = 'veh-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-await supabaseClient
-.from('pos_vehicles')
-.upsert({ id, name, vehicle_type: 'MOBIL', updated_at: new Date().toISOString() }, { onConflict: 'name' });
-} catch (err) {
-console.warn('Auto-save vehicle to pos_vehicles gagal:', err?.message || err);
-}
-}
 }
 
 function saveCartToCarQueue() {
@@ -2269,9 +1971,7 @@ appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'C
 closeModal('cartModal');
 appState.activePage = 'pos';
 appState.posSubView = 'CAR_QUEUE';
-      lastLocalMutationAt = Date.now();
-      saveAppState(true);
-      syncAction();
+syncAction();
 renderAll(true);
 if (isUpdate) {
 openQueueUpdatedModal(savedOrder);
@@ -2319,7 +2019,6 @@ paymentMethod: method, cashReceived: received, cashChange: Math.max(0, received 
 items: appState.cart.items.map(i => ({ ...i, washerIds: [...i.washerIds] }))
 };
 appState.transactions.unshift(trx);
-// Tandai tiket karpet menjadi LUNAS saat di-checkout
 trx.items.forEach(it => {
 if (it.carpetOrderId) {
 const crp = (appState.carpetOrders || []).find(o => o.id === it.carpetOrderId);
@@ -2332,26 +2031,19 @@ crp.washerIds = Array.isArray(it.washerIds) ? [...it.washerIds] : (crp.washerIds
 });
 if (appState.cart.editingCarQueueId) {
 const oldQueueId = appState.cart.editingCarQueueId;
-if (!appState.deletedIds || typeof appState.deletedIds !== 'object') appState.deletedIds = {};
-if (!Array.isArray(appState.deletedIds.carQueue)) appState.deletedIds.carQueue = [];
-if (!appState.deletedIds.carQueue.includes(String(oldQueueId))) appState.deletedIds.carQueue.push(String(oldQueueId));
 appState.carQueue = (appState.carQueue || []).filter(o => o.id !== oldQueueId);
-if (hasSupabaseConfig() && supabaseClient) {
-supabaseClient.from('pos_car_queue').delete().eq('id', String(oldQueueId)).then(({ error }) => {
-if (error) console.warn('Hapus antrean dari pos_car_queue gagal:', error.message);
-});
-}
 }
 appState.cart = { customer: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
 closeModal('cartModal');
 renderAll(true);
 syncAction();
 openReceiptModal(trxId, true);
-showToast(`Checkout selesai! Transaksi ${trxId} sedang disimpan ke database.`);
+showToast(`Checkout selesai! Transaksi ${trxId} disimpan.`);
+if (appState.settings?.printer?.autoPrint) {
+setTimeout(() => handleReceiptPrintClick(), 350);
 }
-function handleReceiptPrintClick() {
-showToast(`Simulasi cetak ${receiptModalPrintLabel} berhasil!`);
 }
+
 function handleReceiptModalClose() {
 const target = receiptModalCloseRedirect;
 receiptModalCloseRedirect = null;
@@ -2800,14 +2492,14 @@ const ids = [...selectedHistoryIds];
 const count = ids.length;
 openConfirmDeleteModal(
 `Hapus ${count} Transaksi?`,
-`Anda akan menghapus ${count} transaksi yang dipilih dari Riwayat Transaksi. Tindakan ini akan disinkronkan ke database.`,
+`Anda akan menghapus ${count} transaksi yang dipilih dari Riwayat Transaksi.`,
 () => {
 const delSet = new Set(ids);
 ids.forEach(id => markDeleted('transactions', id));
 appState.transactions = appState.transactions.filter(t => !delSet.has(t.id));
 selectedHistoryIds = [];
 renderAll(true);
-showToast(`${count} transaksi terpilih dihapus (sinkron otomatis).`, 'warning');
+showToast(`${count} transaksi terpilih dihapus.`, 'warning');
 }
 );
 }
@@ -3242,288 +2934,357 @@ c.name = document.getElementById('editCatName').value.trim();
 c.category = document.getElementById('editCatCategory').value;
 c.price = Number(document.getElementById('editCatPrice').value) || 0;
 c.allowCustomPrice = document.getElementById('editCatCustomPrice').checked;
-closeModal('editCatalogModal'); syncAction(); renderAll(true); showToast('Item katalog diperbarui!');
+closeModal('editCatalogModal'); syncAction(); renderAll(true); showToast('Item katalog diperbarui');
 }
 
 function buildAdminUsersPage() {
-const cur = getCurrentUser();
+const perms = appState.settings.nonOwnerPermissions;
 const ownerMode = isOwner();
-const deletableIds = appState.users.filter(u => !cur || cur.id !== u.id).map(u => u.id);
+const deletableUsers = appState.users.filter(u => u.id !== 'usr-owner');
 const selIds = selectedBulkIds.users || [];
-return `
-       <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-4 text-xs">
-         <div>
-           <h3 class="text-sm font-extrabold text-slate-900">Manajemen Akun Login (Owner & Kasir)</h3>
-           <p class="text-slate-500">Tambah akun, ubah password, atau hapus akun selain yang sedang login.</p>
-         </div>
-         <form onsubmit="addUserAccount(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-           <input id="admUsrName" type="text" required placeholder="Nama Lengkap" class="px-3 py-2 rounded-xl font-bold" />
-           <input id="admUsrUsername" type="text" required placeholder="Username login" class="px-3 py-2 rounded-xl font-bold" />
-           <input id="admUsrPassword" type="text" required value="1234" placeholder="Password" class="px-3 py-2 rounded-xl font-bold" />
-           <select id="admUsrRole" class="px-3 py-2 rounded-xl font-bold"><option value="KASIR">KASIR (Terbatas)</option><option value="OWNER">OWNER (Full Akses)</option></select>
-           <button type="submit" class="py-2 rounded-xl brand-btn font-extrabold">+ Tambah User</button>
-         </form>
-         ${ownerMode && deletableIds.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${deletableIds.every(id => selIds.includes(id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('users', ${escapeHtml(JSON.stringify(deletableIds))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${deletableIds.length})</span></label>${selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('users', 'user')" class="px-3 py-1.5 rounded-xl btn-rose font-extrabold">Hapus Terpilih (${selIds.length})</button>` : ''}</div>` : ''}
-         <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">
-           ${appState.users.map(u => {
-             const isSelf = cur && cur.id === u.id;
-             const checked = selIds.includes(u.id);
-             return `
-               <div class="p-3.5 flex flex-wrap justify-between items-center gap-2 ${checked ? 'bg-rose-50/40' : ''}">
-                 <div class="flex items-center gap-2.5">
-                   ${ownerMode && !isSelf ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('users', '${escapeJsAttr(u.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}
-                   <div>
-                     <b class="text-sm text-slate-900">${escapeHtml(u.name)}</b> <span class="text-slate-500">(@${escapeHtml(u.username)})</span>
-                     ${isSelf ? '<span class="ml-1.5 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-xs font-bold">Sedang Login</span>' : ''}
-                     <div class="text-slate-500">${escapeHtml(u.position)} • <span class="font-bold text-indigo-600">${escapeHtml(u.role)}</span></div>
-                   </div>
-                 </div>
-                 <div class="flex items-center gap-2">
-                   <span class="text-slate-500 font-bold">Password:</span>
-                   <input type="text" value="${escapeHtml(u.password)}" onchange="const t=appState.users.find(x=>x.id==='${escapeJsAttr(u.id)}'); if(t){t.password=this.value.trim()||'1234'; syncAction(); showToast('Password diperbarui');}" class="w-24 px-2.5 py-1.5 rounded-xl border border-slate-200 font-bold" />
-                   ${!isSelf ? `<button type="button" onclick="markDeleted('users','${escapeJsAttr(u.id)}'); appState.users=appState.users.filter(x=>x.id!=='${escapeJsAttr(u.id)}'); renderAll(true); showToast('User dihapus','warning');" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-600 font-bold">Hapus</button>` : ''}
-                 </div>
-               </div>`;
-           }).join('')}
-         </div>
-       </div>`;
-}
-
-function addUserAccount(e) {
-e.preventDefault();
-const name = document.getElementById('admUsrName').value.trim();
-const username = document.getElementById('admUsrUsername').value.trim().toLowerCase();
-const password = String(document.getElementById('admUsrPassword').value || '').trim() || '1234';
-const role = document.getElementById('admUsrRole').value;
-if (appState.users.some(u => String(u.username || '').trim().toLowerCase() === username)) {
-return showToast('Username sudah digunakan!', 'error');
-}
-const newUser = { id: 'usr-' + Date.now(), name, username, password, role, position: role === 'OWNER' ? 'Owner' : 'Kasir' };
-appState.users.push(newUser);
-syncAction();
-renderAll(true);
-showToast(`Akun @${username} berhasil ditambahkan!`);
-}
-
-function buildSettingsPage() {
-if (!isOwner()) {
-return `<div class="force-light-surface p-8 rounded-2xl border shadow-card text-center text-xs text-slate-500">Hanya akun <b>Owner</b> yang dapat membuka Pengaturan Sistem.</div>`;
-}
-const settings = appState.settings || {};
-const branding = settings.appBranding || { appName: 'Ombak POS', appSubtitle: 'Carwash & Coffee' };
-const rcpt = settings.receipt || { storeName: 'Ombak POS & Carwash', address: 'Jl. Sudirman No. 88, Pekanbaru', phone: '0812-3456-7890', footer: 'Terima kasih atas kunjungan Anda!', paperSize: '58mm' };
-const printer = settings.printer || { connection: 'BROWSER', paperSize: rcpt.paperSize || '58mm', autoPrint: false, copies: 1 };
-const stdMeal = Number(settings.standardDailyMeal) || 15000;
-const feePct = Number(settings.washerFeePercent) || 30;
-const supaUrl = settings.supabaseUrl || '';
-const supaKey = settings.supabaseAnonKey || '';
 return `
        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
          <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
-           <h3 class="text-sm font-extrabold text-slate-900">Identitas Aplikasi & Pengaturan Gaji</h3>
-           <form onsubmit="saveAppBrandingSettings(event)" class="space-y-3">
-             <div>
-               <label class="block font-bold text-slate-600 mb-1">Nama Aplikasi</label>
-               <input id="setAppName" type="text" required value="${escapeHtml(branding.appName)}" class="w-full px-3 py-2 rounded-xl font-bold" />
-             </div>
-             <div>
-               <label class="block font-bold text-slate-600 mb-1">Subjudul / Tagline</label>
-               <input id="setAppSubtitle" type="text" required value="${escapeHtml(branding.appSubtitle)}" class="w-full px-3 py-2 rounded-xl font-semibold" />
-             </div>
-             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-               <div>
-                 <label class="block font-bold text-slate-600 mb-1">Standar Uang Makan (Rp/hari)</label>
-                 <input id="setStdMeal" type="number" min="0" step="1000" required value="${stdMeal}" class="w-full px-3 py-2 rounded-xl font-extrabold text-indigo-600" />
-               </div>
-               <div>
-                 <label class="block font-bold text-slate-600 mb-1">Fee Carwasher (%)</label>
-                 <input id="setFeePct" type="number" min="1" max="100" required value="${feePct}" class="w-full px-3 py-2 rounded-xl font-extrabold text-violet-600" />
-               </div>
-             </div>
-             <button type="submit" class="w-full py-2.5 rounded-xl brand-btn font-extrabold">Simpan Identitas & Gaji</button>
+           <h3 class="text-sm font-extrabold text-slate-900">Daftar Akun Login</h3>
+           <form onsubmit="appState.users.push({id:'usr-'+Date.now(),name:document.getElementById('nuName').value.trim(),username:document.getElementById('nuUser').value.trim().toLowerCase(),password:document.getElementById('nuPass').value.trim(),role:document.getElementById('nuRole').value,position:document.getElementById('nuRole').value==='OWNER'?'Owner':'Kasir'}); syncAction(); renderAll(true); showToast('User ditambahkan'); return false;" class="grid grid-cols-2 gap-2">
+             <input id="nuName" type="text" required placeholder="Nama" class="px-3 py-2 rounded-xl font-bold" />
+             <input id="nuUser" type="text" required placeholder="Username" class="px-3 py-2 rounded-xl font-bold" />
+             <input id="nuPass" type="text" required placeholder="Password" class="px-3 py-2 rounded-xl font-bold" />
+             <select id="nuRole" class="px-3 py-2 rounded-xl font-bold"><option value="KASIR">KASIR</option><option value="OWNER">OWNER</option></select>
+             <button type="submit" class="col-span-2 py-2 rounded-xl brand-btn font-extrabold">+ Tambah User</button>
            </form>
+           ${ownerMode && deletableUsers.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${deletableUsers.every(u => selIds.includes(u.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('users', ${escapeHtml(JSON.stringify(deletableUsers.map(u => u.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${deletableUsers.length})</span></label>${selIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('users', 'user')" class="px-3 py-1.5 rounded-xl btn-rose font-extrabold">Hapus Terpilih (${selIds.length})</button>` : ''}</div>` : ''}
+           <div class="divide-y divide-slate-100 border border-slate-100 rounded-2xl">${appState.users.map(u => { const checked = selIds.includes(u.id); return `<div class="p-3 flex justify-between items-center ${checked ? 'bg-rose-50/40' : ''}"><div class="flex items-center gap-2.5">${ownerMode && u.id !== 'usr-owner' ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('users', '${escapeJsAttr(u.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<div><b>${escapeHtml(u.name)}</b> (@${escapeHtml(u.username)})<div class="text-slate-500">${escapeHtml(u.role)} • Pass: ${escapeHtml(u.password)}</div></div></div>${u.id!=='usr-owner'?`<button type="button" onclick="markDeleted('users','${escapeJsAttr(u.id)}'); appState.users=appState.users.filter(x=>x.id!=='${escapeJsAttr(u.id)}'); renderAll(true);" class="text-rose-600 font-bold">Hapus</button>`:'<span class="text-indigo-600 font-bold">Utama</span>'}</div>`; }).join('')}</div>
          </div>
-         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
-           <h3 class="text-sm font-extrabold text-slate-900">Profil Toko & Pengaturan Struk</h3>
-           <form onsubmit="saveReceiptSettings(event)" class="space-y-2.5">
-             <div>
-               <label class="block font-bold text-slate-600 mb-1">Nama Toko di Struk</label>
-               <input id="setRcptStore" type="text" required value="${escapeHtml(rcpt.storeName)}" class="w-full px-3 py-2 rounded-xl font-bold" />
-             </div>
-             <div>
-               <label class="block font-bold text-slate-600 mb-1">Alamat Toko</label>
-               <input id="setRcptAddr" type="text" required value="${escapeHtml(rcpt.address)}" class="w-full px-3 py-2 rounded-xl font-semibold" />
-             </div>
-             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-               <div>
-                 <label class="block font-bold text-slate-600 mb-1">No. Telepon / WA</label>
-                 <input id="setRcptPhone" type="text" value="${escapeHtml(rcpt.phone)}" class="w-full px-3 py-2 rounded-xl font-semibold" />
-               </div>
-               <div>
-                 <label class="block font-bold text-slate-600 mb-1">Ukuran Kertas Printer</label>
-                 <select id="setRcptPaper" class="w-full px-3 py-2 rounded-xl font-bold">
-                   <option value="58mm" ${rcpt.paperSize === '58mm' ? 'selected' : ''}>Thermal 58mm</option>
-                   <option value="80mm" ${rcpt.paperSize === '80mm' ? 'selected' : ''}>Thermal 80mm</option>
-                 </select>
-               </div>
-             </div>
-             <div>
-               <label class="block font-bold text-slate-600 mb-1">Pesan Footer Struk</label>
-               <input id="setRcptFooter" type="text" value="${escapeHtml(rcpt.footer)}" class="w-full px-3 py-2 rounded-xl font-semibold" />
-             </div>
-             <button type="submit" class="w-full py-2.5 rounded-xl brand-btn font-extrabold">Simpan Pengaturan Struk</button>
-           </form>
-         </div>
-         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
-           <h3 class="text-sm font-extrabold text-slate-900">Database Supabase Realtime</h3>
-           <p class="text-slate-500">Masukkan <b>Project URL</b> dan <b>Anon Key</b> dari dashboard Supabase. Setiap perubahan otomatis tersinkron secara realtime tanpa tombol sync manual.</p>
-           <form onsubmit="saveSupabaseSettings(event)" class="space-y-2.5">
-             <div>
-               <label class="block font-bold text-slate-600 mb-1">Supabase Project URL</label>
-               <input id="setSupaUrl" type="url" value="${escapeHtml(supaUrl)}" placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
-             </div>
-             <div>
-               <label class="block font-bold text-slate-600 mb-1">Supabase Anon Public Key</label>
-               <input id="setSupaKey" type="text" value="${escapeHtml(supaKey)}" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..." class="w-full px-3 py-2 rounded-xl font-mono text-xs" />
-             </div>
-             <div class="flex flex-wrap gap-2">
-               <button type="submit" class="px-4 py-2 rounded-xl btn-emerald font-extrabold">Simpan & Hubungkan Realtime</button>
-               <button type="button" onclick="pushStateToSupabase(true)" class="px-4 py-2 rounded-xl bg-white border border-indigo-200 font-bold text-indigo-700 hover:bg-indigo-50">Kirim Ulang Data Awal</button>
-             </div>
-           </form>
-         </div>
-         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
-           <h3 class="text-sm font-extrabold text-slate-900">Backup & Restore Data (JSON)</h3>
-           <p class="text-slate-500">Unduh cadangan seluruh data atau pulihkan dari file backup <b>.json</b>.</p>
-           <div class="flex flex-wrap gap-2">
-             <button type="button" onclick="downloadBackupJson()" class="px-4 py-2.5 rounded-xl brand-btn font-extrabold flex items-center gap-1.5">${icon('download','w-3.5 h-3.5')}<span>Download Backup JSON</span></button>
-             <label class="px-4 py-2.5 rounded-xl bg-white border border-indigo-200 text-indigo-700 font-extrabold cursor-pointer hover:bg-indigo-50">
-               Restore JSON
-               <input type="file" accept="application/json,.json" onchange="handleRestoreBackupJson(event)" class="hidden" />
-             </label>
-           </div>
+         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-2.5">
+           <h3 class="text-sm font-extrabold text-slate-900">Hak Akses Kasir (Non-Owner)</h3>
+           ${[
+             ['canAccessHistory','Akses Riwayat Transaksi'],
+             ['canAccessMealKasbon','Akses Uang Makan & Kasbon'],
+             ['canAccessPayroll','Akses Slip Gaji'],
+             ['canAccessAdmin','Akses Manajemen Admin'],
+             ['canReprintReceipt','Cetak Ulang Struk'],
+             ['canEditTransaction','Edit Transaksi'],
+             ['canDeleteTransaction','Hapus Transaksi'],
+           ].map(([k,l]) => `<label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer"><span class="font-bold text-slate-700">${l}</span><input type="checkbox" ${perms[k]?'checked':''} onchange="appState.settings.nonOwnerPermissions.${k}=this.checked; syncAction(); renderAll(true);" class="w-4 h-4 accent-indigo-600" /></label>`).join('')}
          </div>
        </div>`;
 }
 
+function buildSettingsPage() {
+const b = appState.settings.appBranding;
+const rcpt = appState.settings.receipt || { storeName: 'Ombak POS & Carwash', address: '', phone: '', footer: '', paperSize: '58mm' };
+const printer = appState.settings.printer || { connection: 'BLUETOOTH', paperSize: '58mm', autoPrint: false, copies: 1, connected: false, deviceName: '' };
+const hasCfg = hasSupabaseConfig();
+const configured = hasCfg;
+return `
+       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
+           <h3 class="text-sm font-extrabold text-slate-900">Identitas Aplikasi & Uang Makan</h3>
+           <form onsubmit="appState.settings.appBranding.appName=document.getElementById('setAppName').value.trim(); appState.settings.appBranding.appSubtitle=document.getElementById('setAppSub').value.trim(); appState.settings.standardDailyMeal=Number(document.getElementById('setStdMeal').value)||15000; syncAction(); renderAll(true); showToast('Pengaturan disimpan!'); return false;" class="space-y-2.5">
+             <div><label class="block font-bold text-slate-600 mb-1">Nama Aplikasi</label><input id="setAppName" type="text" value="${escapeHtml(b.appName)}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
+             <div><label class="block font-bold text-slate-600 mb-1">Subjudul</label><input id="setAppSub" type="text" value="${escapeHtml(b.appSubtitle)}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
+             <div><label class="block font-bold text-slate-600 mb-1">Standar Uang Makan Harian (Rp)</label><input id="setStdMeal" type="number" value="${appState.settings.standardDailyMeal}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
+             <button type="submit" class="px-4 py-2 rounded-xl brand-btn font-extrabold">Simpan Pengaturan</button>
+           </form>
+         </div>
+
+         <!-- CARD BARU: PRINTER THERMAL BLUETOOTH (CROSS-PLATFORM) -->
+         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
+           <div class="flex items-center justify-between gap-2">
+             <h3 class="text-sm font-extrabold text-slate-900">Printer Thermal Bluetooth</h3>
+             <span id="prnConnStatusBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold ${printer.connected ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+               ${printer.connected ? '● Terhubung' : '○ Belum Terhubung'}
+             </span>
+           </div>
+           <p class="text-slate-500">Mendukung <b>Android, Windows, macOS</b> (Web Bluetooth ESC/POS) serta <b>iOS / iPadOS</b> (AirPrint / Browser Print 58mm & 80mm).</p>
+           <form onsubmit="savePrinterSettings(event)" class="space-y-2.5">
+             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+               <div>
+                 <label class="block font-bold text-slate-600 mb-1">Mode Koneksi</label>
+                 <select id="setPrnConn" class="w-full px-3 py-2 rounded-xl font-bold">
+                   <option value="BLUETOOTH" ${printer.connection === 'BLUETOOTH' ? 'selected' : ''}>Bluetooth (Web Bluetooth)</option>
+                   <option value="BROWSER" ${printer.connection === 'BROWSER' ? 'selected' : ''}>Browser / AirPrint (iOS/iPadOS)</option>
+                   <option value="RAWBT" ${printer.connection === 'RAWBT' ? 'selected' : ''}>RawBT App (Android)</option>
+                 </select>
+               </div>
+               <div>
+                 <label class="block font-bold text-slate-600 mb-1">Ukuran Kertas</label>
+                 <select id="setPrnPaper" class="w-full px-3 py-2 rounded-xl font-bold">
+                   <option value="58mm" ${(printer.paperSize || rcpt.paperSize) === '58mm' ? 'selected' : ''}>Thermal 58mm (32 char)</option>
+                   <option value="80mm" ${(printer.paperSize || rcpt.paperSize) === '80mm' ? 'selected' : ''}>Thermal 80mm (48 char)</option>
+                 </select>
+               </div>
+             </div>
+             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
+               <div>
+                 <label class="block font-bold text-slate-600 mb-1">Jumlah Copy</label>
+                 <input id="setPrnCopies" type="number" min="1" max="5" value="${Number(printer.copies) || 1}" class="w-full px-3 py-2 rounded-xl font-bold" />
+               </div>
+               <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer mt-4 sm:mt-5">
+                 <input id="setPrnAuto" type="checkbox" ${printer.autoPrint ? 'checked' : ''} class="w-4 h-4 accent-indigo-600" />
+                 <span class="font-bold text-slate-700">Auto-Print saat Checkout</span>
+               </label>
+             </div>
+             <div class="text-[11px] text-slate-600 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/80">
+               Perangkat Tersimpan: <b id="prnDeviceNameLabel">${escapeHtml(printer.deviceName || 'Belum ada device dipilih')}</b>
+             </div>
+             <div class="flex flex-wrap gap-2 pt-1">
+               <button type="button" onclick="scanBluetoothPrinter()" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-extrabold inline-flex items-center gap-1.5">${icon('bluetooth','w-3.5 h-3.5')}<span>Scan Device Printer</span></button>
+               <button type="button" onclick="testPrintThermal()" class="px-3.5 py-2 rounded-xl btn-emerald font-extrabold inline-flex items-center gap-1.5">${icon('printer','w-3.5 h-3.5')}<span>Test Print</span></button>
+               <button type="submit" class="px-4 py-2 rounded-xl brand-btn font-extrabold">Simpan Setting</button>
+             </div>
+           </form>
+         </div>
+
+         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
+           <h3 class="text-sm font-extrabold text-slate-900">Profil Toko & Pengaturan Struk</h3>
+           <form onsubmit="appState.settings.receipt={storeName:document.getElementById('setRcptName').value.trim(),address:document.getElementById('setRcptAddr').value.trim(),phone:document.getElementById('setRcptPhone').value.trim(),footer:document.getElementById('setRcptFooter').value.trim(),paperSize:document.getElementById('setRcptPaper').value}; syncAction(); renderAll(true); showToast('Pengaturan struk disimpan!'); return false;" class="space-y-2.5">
+             <div><label class="block font-bold text-slate-600 mb-1">Nama Toko di Struk</label><input id="setRcptName" type="text" value="${escapeHtml(rcpt.storeName)}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
+             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+               <div><label class="block font-bold text-slate-600 mb-1">No. HP / WA</label><input id="setRcptPhone" type="text" value="${escapeHtml(rcpt.phone)}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
+               <div><label class="block font-bold text-slate-600 mb-1">Ukuran Kertas</label><select id="setRcptPaper" class="w-full px-3 py-2 rounded-xl font-bold"><option value="58mm" ${rcpt.paperSize==='58mm'?'selected':''}>Thermal 58mm</option><option value="80mm" ${rcpt.paperSize==='80mm'?'selected':''}>Thermal 80mm</option></select></div>
+             </div>
+             <div><label class="block font-bold text-slate-600 mb-1">Alamat</label><input id="setRcptAddr" type="text" value="${escapeHtml(rcpt.address)}" class="w-full px-3 py-2 rounded-xl font-semibold" /></div>
+             <div><label class="block font-bold text-slate-600 mb-1">Footer Struk</label><input id="setRcptFooter" type="text" value="${escapeHtml(rcpt.footer)}" class="w-full px-3 py-2 rounded-xl font-semibold" /></div>
+             <button type="submit" class="px-4 py-2 rounded-xl brand-btn font-extrabold">Simpan Struk</button>
+           </form>
+         </div>
+
+         <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
+           <div class="flex items-center justify-between gap-2">
+             <h3 class="text-sm font-extrabold text-slate-900">Sinkronisasi Realtime (Supabase)</h3>
+             <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${hasCfg && sheetSyncStatus === 'success' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+               ${hasCfg && sheetSyncStatus === 'success' ? '● Live' : '○ Mode Lokal'}
+             </span>
+           </div>
+           <p class="text-slate-500">Isi kredensial Supabase jika ingin menyinkronkan data secara realtime antar perangkat.</p>
+           <form onsubmit="saveSupabaseSettings(event)" class="space-y-2.5">
+             <div><label class="block font-bold text-slate-600 mb-1">Supabase Project URL</label><input id="setSupaUrl" type="url" value="${escapeHtml(appState.settings.supabaseUrl || '')}" placeholder="https://xxxxxxxx.supabase.co" class="w-full px-3 py-2 rounded-xl font-mono text-[11px]" /></div>
+             <div><label class="block font-bold text-slate-600 mb-1">Supabase Anon Public Key</label><input id="setSupaKey" type="text" value="${escapeHtml(appState.settings.supabaseAnonKey || '')}" placeholder="eyJhbGciOi..." class="w-full px-3 py-2 rounded-xl font-mono text-[11px]" /></div>
+             <div class="flex flex-wrap gap-2">
+               <button type="submit" class="px-3.5 py-2 rounded-xl brand-btn font-extrabold">Simpan Koneksi</button>
+               <button type="button" onclick="pushStateToSupabase(true)" ${configured ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl btn-emerald font-extrabold disabled:opacity-40 flex items-center gap-1.5">${icon('upload-cloud')}<span>Simpan ke Cloud</span></button>
+               <button type="button" onclick="initSupabaseAndPull(true)" ${configured ? '' : 'disabled'} class="px-3.5 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-700 font-extrabold disabled:opacity-40 flex items-center gap-1.5">${icon('download-cloud')}<span>Muat dari Cloud</span></button>
+             </div>
+           </form>
+         </div>
+       </div>`;
+}
+
+// =========================================================================
+// 10. BLUETOOTH THERMAL PRINTER ENGINE (ESC/POS + CROSS-PLATFORM FALLBACK)
+// =========================================================================
+let btPrinterDevice = null;
+let btPrinterCharacteristic = null;
+
+const BT_PRINTER_SERVICE_UUIDS = [
+  '000018f0-0000-1000-8000-00805f9b34fb', // Standar printer thermal BLE
+  '49535343-fe7d-4ae5-8fa9-9fafd205e455', // ISSC / banyak printer thermal China
+  '0000ff00-0000-1000-8000-00805f9b34fb', // Generic thermal
+  'e7810a71-73ae-499d-8c15-faa9aef0c3f2', // Epson / Star BLE
+];
+
+function isIosOrIpad() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function getPaperCols() {
+  const size = appState.settings?.printer?.paperSize || appState.settings?.receipt?.paperSize || '58mm';
+  return size === '80mm' ? 48 : 32;
+}
+
+function padLine(left, right, width) {
+  const l = String(left || '');
+  const r = String(right || '');
+  const space = Math.max(1, width - l.length - r.length);
+  return l + ' '.repeat(space) + r;
+}
+
+function buildEscPosBytes(text) {
+  const encoder = new TextEncoder();
+  const init = [0x1B, 0x40]; // Initialize printer
+  const cut = [0x0A, 0x0A, 0x0A, 0x1D, 0x56, 0x41, 0x10]; // Feed & partial cut
+  const body = Array.from(encoder.encode(text));
+  return new Uint8Array([...init, ...body, ...cut]);
+}
+
+async function writeBleChunked(characteristic, dataBytes) {
+  const chunkSize = 180; // Aman untuk BLE MTU Android, Windows & macOS
+  for (let i = 0; i < dataBytes.length; i += chunkSize) {
+    const chunk = dataBytes.slice(i, i + chunkSize);
+    if (characteristic.writeValueWithoutResponse) {
+      await characteristic.writeValueWithoutResponse(chunk);
+    } else {
+      await characteristic.writeValue(chunk);
+    }
+    await new Promise(r => setTimeout(r, 25));
+  }
+}
+
+async function scanBluetoothPrinter() {
+  const badge = document.getElementById('prnConnStatusBadge');
+  const devLabel = document.getElementById('prnDeviceNameLabel');
+  const setStatus = (ok, text, devName = '') => {
+    if (badge) {
+      badge.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`;
+      badge.textContent = text;
+    }
+    if (devLabel && devName) devLabel.textContent = devName;
+  };
+
+  if (isIosOrIpad() && !navigator.bluetooth) {
+    showToast('iOS/iPadOS tidak mendukung Web Bluetooth di Safari. Gunakan mode Browser / AirPrint.', 'warning');
+    return;
+  }
+
+  if (!navigator.bluetooth) {
+    showToast('Browser ini tidak mendukung Web Bluetooth. Gunakan Chrome/Edge di Android, Windows, atau macOS.', 'error');
+    return;
+  }
+
+  try {
+    setStatus(false, '○ Memindai...');
+    const device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: BT_PRINTER_SERVICE_UUIDS,
+    });
+    btPrinterDevice = device;
+    const server = await device.gatt.connect();
+
+    let foundChar = null;
+    for (const uuid of BT_PRINTER_SERVICE_UUIDS) {
+      try {
+        const service = await server.getPrimaryService(uuid);
+        const chars = await service.getCharacteristics();
+        const writable = chars.find(c => c.properties.write || c.properties.writeWithoutResponse);
+        if (writable) { foundChar = writable; break; }
+      } catch (_) {}
+    }
+
+    if (!foundChar) {
+      throw new Error('Service printer ESC/POS tidak ditemukan pada perangkat ini.');
+    }
+
+    btPrinterCharacteristic = foundChar;
+    const dName = device.name || 'Bluetooth Thermal Printer';
+    appState.settings.printer = {
+      ...(appState.settings.printer || {}),
+      connection: 'BLUETOOTH',
+      deviceName: dName,
+      connected: true,
+    };
+    saveAppState(true);
+    setStatus(true, '● Terhubung', dName);
+    showToast(`Terhubung ke printer: ${dName}`);
+  } catch (err) {
+    console.warn('Bluetooth scan error:', err);
+    appState.settings.printer = { ...(appState.settings.printer || {}), connected: false };
+    setStatus(false, '○ Belum Terhubung');
+    if (err.name !== 'NotFoundError') {
+      showToast('Gagal menghubungkan printer: ' + (err.message || err), 'error');
+    }
+  }
+}
+
+async function printPlainTextThermal(plainText) {
+  const conn = appState.settings?.printer?.connection || 'BROWSER';
+  const copies = Math.min(5, Math.max(1, Number(appState.settings?.printer?.copies) || 1));
+
+  if (conn === 'BLUETOOTH') {
+    if (btPrinterCharacteristic && btPrinterDevice?.gatt?.connected) {
+      const bytes = buildEscPosBytes(plainText);
+      for (let c = 0; c < copies; c++) {
+        await writeBleChunked(btPrinterCharacteristic, bytes);
+      }
+      showToast(`Berhasil cetak ${copies}x via Bluetooth!`);
+      return;
+    }
+    showToast('Printer Bluetooth belum terhubung. Silakan Scan Device Printer dulu atau gunakan Browser Print.', 'warning');
+  }
+
+  if (conn === 'RAWBT') {
+    const base64 = btoa(unescape(encodeURIComponent(plainText + '\n\n\n')));
+    window.location.href = `rawbt:base64,${base64}`;
+    showToast('Mengirim struk ke aplikasi RawBT...');
+    return;
+  }
+
+  // Fallback universal: Windows, macOS, Android, iOS & iPadOS (AirPrint)
+  window.print();
+}
+
+async function testPrintThermal() {
+  const w = getPaperCols();
+  const sep = '-'.repeat(w);
+  const rcpt = appState.settings.receipt || {};
+  const lines = [
+    (rcpt.storeName || 'Ombak POS & Carwash').toUpperCase(),
+    sep,
+    'TEST PRINT BLUETOOTH THERMAL',
+    `Kertas: ${appState.settings?.printer?.paperSize || '58mm'}`,
+    `Waktu : ${getSystemDateStr()} ${getSystemTimeStr()}`,
+    `Mode  : ${appState.settings?.printer?.connection || 'BROWSER'}`,
+    sep,
+    padLine('1x Cuci Mobil Hidrolik', 'Rp 50.000', w),
+    padLine('1x Kopi Susu Ombak', 'Rp 18.000', w),
+    sep,
+    padLine('TOTAL', 'Rp 68.000', w),
+    sep,
+    'Printer siap digunakan!',
+    '\n',
+  ];
+  const formatted = lines.join('\n');
+
+  // Tampilkan juga preview struk di modal receipt agar bisa dilihat langsung di browser
+  const area = document.getElementById('receiptPrintArea');
+  if (area) {
+    area.innerHTML = `<pre class="whitespace-pre-wrap font-mono text-[11px] leading-snug text-slate-900 m-0">${escapeHtml(formatted)}</pre>`;
+    document.getElementById('receiptModalTitle').textContent = 'Test Print Thermal';
+    document.getElementById('receiptPrinterStatusLabel').textContent = `Kertas ${appState.settings?.printer?.paperSize || '58mm'} • Mode ${appState.settings?.printer?.connection || 'BROWSER'}`;
+    const banner = document.getElementById('receiptSavedBanner');
+    if (banner) { banner.classList.add('hidden'); banner.classList.remove('flex'); }
+    openModal('receiptModal');
+  }
+  await printPlainTextThermal(formatted);
+}
+
+function handleReceiptPrintClick() {
+  const printArea = document.getElementById('receiptPrintArea');
+  const plainText = printArea ? printArea.innerText : '';
+  if (!plainText) return showToast('Tidak ada data struk untuk dicetak.', 'warning');
+  printPlainTextThermal(plainText);
+}
+
 function savePrinterSettings(e) {
-e.preventDefault();
-const paperSize = document.getElementById('setPrnPaper').value || '58mm';
-appState.settings.printer = {
-...(appState.settings.printer || {}),
-connection: document.getElementById('setPrnConn').value || 'BROWSER',
-paperSize,
-copies: Math.min(5, Math.max(1, Number(document.getElementById('setPrnCopies').value) || 1)),
-autoPrint: Boolean(document.getElementById('setPrnAuto').checked),
-};
-if (appState.settings.receipt) appState.settings.receipt.paperSize = paperSize;
-syncAction();
-renderAll(true);
-showToast('Pengaturan printer thermal disimpan!');
+  e.preventDefault();
+  const paperSize = document.getElementById('setPrnPaper').value || '58mm';
+  appState.settings.printer = {
+    ...(appState.settings.printer || {}),
+    connection: document.getElementById('setPrnConn').value || 'BROWSER',
+    paperSize,
+    copies: Math.min(5, Math.max(1, Number(document.getElementById('setPrnCopies').value) || 1)),
+    autoPrint: Boolean(document.getElementById('setPrnAuto').checked),
+  };
+  if (appState.settings.receipt) appState.settings.receipt.paperSize = paperSize;
+  syncAction();
+  renderAll(true);
+  showToast('Pengaturan printer thermal disimpan!');
 }
 
 async function testPrinterConnection() {
-const conn = document.getElementById('setPrnConn')?.value || 'BROWSER';
-const badge = document.getElementById('prnConnStatusBadge');
-const setBadge = (ok, text) => {
-if (!badge) return;
-badge.className = `px-2 py-0.5 rounded-full text-[11px] font-bold ${ok ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`;
-badge.textContent = text;
-};
-if (conn === 'BROWSER') {
-appState.settings.printer = { ...(appState.settings.printer || {}), connected: true };
-setBadge(true, '● Terhubung');
-saveAppState(true);
-showToast('Mode Print Browser siap digunakan!');
-return;
-}
-showToast('Mode simulasi printer aktif.', 'warning');
+  await scanBluetoothPrinter();
 }
 
-function saveAppBrandingSettings(e) {
-e.preventDefault();
-appState.settings.appBranding = {
-appName: document.getElementById('setAppName').value.trim() || 'Ombak POS',
-appSubtitle: document.getElementById('setAppSubtitle').value.trim() || 'Carwash & Coffee',
-};
-appState.settings.standardDailyMeal = Math.max(0, Number(document.getElementById('setStdMeal').value) || 0);
-appState.settings.washerFeePercent = Math.min(100, Math.max(1, Number(document.getElementById('setFeePct').value) || 30));
-syncAction();
-renderAll(true);
-showToast('Identitas aplikasi & pengaturan gaji disimpan!');
-}
-
-function saveReceiptSettings(e) {
-e.preventDefault();
-const paperSize = document.getElementById('setRcptPaper').value || '58mm';
-appState.settings.receipt = {
-storeName: document.getElementById('setRcptStore').value.trim() || 'Ombak POS & Carwash',
-address: document.getElementById('setRcptAddr').value.trim(),
-phone: document.getElementById('setRcptPhone').value.trim(),
-footer: document.getElementById('setRcptFooter').value.trim(),
-paperSize,
-};
-if (appState.settings.printer) appState.settings.printer.paperSize = paperSize;
-syncAction();
-renderAll(true);
-showToast('Profil toko & pengaturan struk disimpan!');
-}
-
-function downloadBackupJson() {
-const dataStr = JSON.stringify(appState, null, 2);
-const blob = new Blob([dataStr], { type: 'application/json' });
-const url = URL.createObjectURL(blob);
-const a = document.createElement('a');
-a.href = url;
-a.download = `ombak-pos-backup-${getSystemDateStr()}.json`;
-document.body.appendChild(a);
-a.click();
-a.remove();
-URL.revokeObjectURL(url);
-showToast('File backup JSON berhasil diunduh!');
-}
-
-function handleRestoreBackupJson(e) {
-const file = e.target.files?.[0];
-if (!file) return;
-const reader = new FileReader();
-reader.onload = () => {
-try {
-const parsed = JSON.parse(String(reader.result || '{}'));
-if (!parsed || !Array.isArray(parsed.transactions) || !Array.isArray(parsed.employees)) {
-return showToast('Format file backup JSON tidak valid!', 'error');
-}
-const uid = appState.currentUserId;
-appState = { ...createDefaultState(), ...parsed, currentUserId: uid };
-syncAction();
-renderAll(true);
-showToast('Data berhasil dipulihkan dari file backup!');
-} catch (err) {
-showToast('Gagal membaca file JSON!', 'error');
-}
-};
-reader.readAsText(file);
-}
-
-// Boot
-function bootApp() {
-try {
-refreshStaticIcons();
-renderVehicleDatalist();
-renderAll(true);
-if (hasSupabaseConfig()) {
-initSupabaseAndPull(false);
-}
-} catch (err) {
-console.error('Boot error:', err);
-showToast('Gagal memuat aplikasi: ' + err.message, 'error');
-}
-}
-if (document.readyState === 'loading') {
-document.addEventListener('DOMContentLoaded', bootApp);
-} else {
-bootApp();
-}
+// =========================================================================
+// 11. BOOTSTRAP
+// =========================================================================
+document.addEventListener('DOMContentLoaded', () => {
+  renderVehicleDatalist();
+  renderAll(true);
+  updateHeaderSyncBadge('local');
+});
 </script>
 </body>
 </html>
