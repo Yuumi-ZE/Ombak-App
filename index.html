@@ -6,6 +6,11 @@
 <title>POS Ombak - Carwash & Coffee</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  if (!window.supabase) {
+    document.write('<script src="https://unpkg.com/@supabase/supabase-js@2"><\/script>');
+  }
+</script>
 <style>
 * { box-sizing: border-box; }
 body {
@@ -1202,11 +1207,20 @@ async function pushStateToSupabase(showMsg = false) {
 }
 
 async function initSupabaseAndPull(showMsg = false) {
-  if (!hasSupabaseConfig()) {
+  const url = String(appState.settings?.supabaseUrl || '').trim();
+  const key = String(appState.settings?.supabaseAnonKey || '').trim();
+
+  if (!url || !key) {
     updateHeaderSyncBadge('local');
     if (showMsg) showToast('Berjalan dalam Mode Lokal. Isi URL & Anon Key Supabase.', 'warning');
     return;
   }
+  if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+    updateHeaderSyncBadge('error');
+    if (showMsg) showToast('Library Supabase (CDN) gagal dimuat. Cek koneksi / adblocker.', 'error');
+    return;
+  }
+
   const client = getSupabaseClient();
   if (!client) return;
 
@@ -1255,8 +1269,18 @@ async function initSupabaseAndPull(showMsg = false) {
 
 function saveSupabaseSettings(e) {
   if (e) e.preventDefault();
-  appState.settings.supabaseUrl = (document.getElementById('setSupaUrl')?.value || '').trim();
-  appState.settings.supabaseAnonKey = (document.getElementById('setSupaKey')?.value || '').trim();
+  const url = (document.getElementById('setSupaUrl')?.value || '').trim();
+  const key = (document.getElementById('setSupaKey')?.value || '').trim();
+
+  if (!url || !key) {
+    return showToast('URL dan Anon Key Supabase wajib diisi keduanya!', 'warning');
+  }
+  if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+    return showToast('Library Supabase (CDN) belum termuat. Periksa koneksi internet atau matikan adblocker.', 'error');
+  }
+
+  appState.settings.supabaseUrl = url;
+  appState.settings.supabaseAnonKey = key;
   supabaseClient = null; // Reset client agar pakai URL & Key baru
   saveAppState(true);
   initSupabaseAndPull(true);
