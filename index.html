@@ -794,6 +794,7 @@ const SVG_PATHS = {
 'download-cloud': '<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M12 12v9"/><path d="m8 17 4 4 4-4"/>',
 'loader-2': '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
 'bluetooth': '<path d="m7 7 10 10-5 5V2l5 5L7 17"/>',
+'message-circle': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
 };
 
 function icon(name, cls = 'w-4 h-4') {
@@ -2595,6 +2596,7 @@ return `
                    <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
                      <div class="flex items-center gap-1">
                        <button type="button" onclick="openCarQueueReceiptModal('${escapeJsAttr(ord.id)}', false)" class="p-1.5 rounded-lg bg-slate-100 hover:bg-indigo-600 hover:text-white text-slate-600" title="Cetak Tiket Antrean">${icon('printer','w-3.5 h-3.5')}</button>
+                       ${ord.phone && formatWaUrl(ord.phone, ord.customer) ? `<a href="${formatWaUrl(ord.phone, ord.customer)}" target="_blank" rel="noopener noreferrer" class="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white" title="Kirim Pesan WhatsApp">${icon('message-circle','w-3.5 h-3.5')}</a>` : ''}
                        <button type="button" onclick="deleteCarQueueOrder('${escapeJsAttr(ord.id)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white" title="Hapus Antrean">${icon('trash-2','w-3.5 h-3.5')}</button>
                      </div>
                      <button type="button" onclick="recallCarQueueToCart('${escapeJsAttr(ord.id)}')" class="px-3 py-1.5 rounded-xl brand-btn font-extrabold">Panggil / Checkout →</button>
