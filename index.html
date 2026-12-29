@@ -123,8 +123,14 @@ transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.1
 max-width: 100%;
 }
 @media (max-width: 768px) {
+body {
+font-size: 13px;
+}
 input, select, textarea {
-font-size: 16px !important;
+font-size: 13px;
+}
+#loginUsernameInput, #loginPasswordInput {
+font-size: 16px;
 }
 }
 select {
@@ -313,7 +319,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 <div>
 <label class="block font-bold text-slate-700 mb-1.5">Username</label>
 <div class="relative">
-<input id="loginUsernameInput" type="text" required autocomplete="username" placeholder="Masukkan username (owner / kasir)" class="w-full pl-9 pr-3 py-2.5 rounded-xl font-semibold" />
+<input id="loginUsernameInput" type="text" required autocomplete="username" placeholder="Masukkan Username" class="w-full pl-9 pr-3 py-2.5 rounded-xl font-semibold" />
 <span class="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="user"></span>
 </div>
 </div>
@@ -321,7 +327,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 <div>
 <label class="block font-bold text-slate-700 mb-1.5">Password</label>
 <div class="relative">
-<input id="loginPasswordInput" type="password" required autocomplete="current-password" placeholder="Masukkan password (123)" class="w-full pl-9 pr-10 py-2.5 rounded-xl font-semibold" />
+<input id="loginPasswordInput" type="password" required autocomplete="current-password" placeholder="Masukkan Password" class="w-full pl-9 pr-10 py-2.5 rounded-xl font-semibold" />
 <span class="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="lock"></span>
 <button type="button" onclick="toggleLoginPasswordVisibility()" title="Tampilkan / Sembunyikan Password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
 <span id="loginEyeIcon" data-icon="eye"></span>
@@ -867,7 +873,7 @@ let cleaned = String(phone || '').replace(/[^0-9]/g, '');
 if (!cleaned) return '';
 if (cleaned.startsWith('0')) cleaned = '62' + cleaned.slice(1);
 else if (!cleaned.startsWith('62')) cleaned = '62' + cleaned;
-const msg = customerName ? `?text=${encodeURIComponent(`Halo ${customerName}, kami ingin meninformasikan bahwa kendaraan anda sudah bisa di ambil, terima kasih`)}` : '';
+const msg = customerName ? `?text=${encodeURIComponent(`Halo ${customerName}, kami ingin menginformasikan bahwa kendaraan anda sudah bisa di ambil, terima kasih`)}` : '';
 return `https://wa.me/${cleaned}${msg}`;
 }
 function isCarpetItem(it) {
