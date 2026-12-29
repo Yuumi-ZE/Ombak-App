@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>POS Ombak - Carwash & Coffee</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -121,6 +121,11 @@ color: #0F172A;
 border: 1px solid rgba(196, 181, 253, 0.65);
 transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 max-width: 100%;
+}
+@media (max-width: 768px) {
+input, select, textarea {
+font-size: 16px !important;
+}
 }
 select {
 min-height: 36px;
@@ -3358,7 +3363,7 @@ return `
            <form onsubmit="appState.mealLogs.unshift({id:'ML-'+Date.now(),employeeId:document.getElementById('mlEmp').value,date:document.getElementById('mlDate').value,amountTaken:Number(document.getElementById('mlTaken').value)||0}); syncAction(); renderAll(true); showToast('Uang makan dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
              <select id="mlEmp" class="px-2.5 py-2 rounded-xl font-bold">${empOpts}</select>
              <input id="mlDate" type="date" value="${getSystemDateStr()}" required class="px-2.5 py-2 rounded-xl font-bold" />
-             <input id="mlTaken" type="number" min="0" step="1000" value="0" class="px-2.5 py-2 rounded-xl font-bold" />
+             <input id="mlTaken" type="number" min="0" step="1000" value="${stdMeal}" class="px-2.5 py-2 rounded-xl font-bold" />
              <button type="submit" class="sm:col-span-3 py-2 rounded-xl brand-btn font-extrabold">+ Catat Uang Makan</button>
            </form>
            ${ownerMode && appState.mealLogs.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.mealLogs.every(m => mealSel.includes(m.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('mealLogs', ${escapeHtml(JSON.stringify(appState.mealLogs.map(m => m.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.mealLogs.length})</span></label>${mealSel.length > 0 ? `<button type="button" onclick="deleteBulkSelected('mealLogs', 'uang makan')" class="px-2.5 py-1 rounded-lg btn-rose font-extrabold">Hapus Terpilih (${mealSel.length})</button>` : ''}</div>` : ''}
@@ -3380,12 +3385,13 @@ return `
 
 function addBulkMealAllowance() {
 const date = document.getElementById('mkBulkMealDate')?.value || getSystemDateStr();
+const stdMeal = Number(appState.settings.standardDailyMeal) || 15000;
 let added = 0;
 appState.employees.forEach(emp => {
 if (!emp.getsMealAllowance) return;
 const exists = appState.mealLogs.some(m => m.employeeId === emp.id && m.date === date);
 if (!exists) {
-appState.mealLogs.unshift({ id: `ML-${Date.now()}-${emp.id}`, employeeId: emp.id, date, amountTaken: 0 });
+appState.mealLogs.unshift({ id: `ML-${Date.now()}-${emp.id}`, employeeId: emp.id, date, amountTaken: stdMeal });
 added++;
 }
 });
