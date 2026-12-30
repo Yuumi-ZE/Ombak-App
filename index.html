@@ -497,7 +497,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 </div>
 <div>
 <label class="block font-bold text-slate-600 mb-1">No. HP / WhatsApp</label>
-<input id="editCrpPhone" type="text" placeholder="0812..." class="w-full px-3 py-2 rounded-xl font-semibold" />
+<input id="editCrpPhone" type="tel" inputmode="numeric" placeholder="0812..." class="w-full px-3 py-2 rounded-xl font-semibold" />
 </div>
 <div>
 <label class="block font-bold text-slate-600 mb-1">Jenis Karpet</label>
@@ -2751,7 +2751,7 @@ return `
          <form onsubmit="addNewCarpetOrder(event)" class="space-y-3 text-xs">
            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
              <div><label class="block font-bold text-slate-600 mb-1">Nama Pelanggan</label><input id="crpInCustomer" type="text" list="customerNameDatalist" oninput="handleCarpetCustomerInput(this.value)" onchange="handleCarpetCustomerInput(this.value)" required placeholder="Cth: Ibu Sari" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-             <div><label class="block font-bold text-slate-600 mb-1">No. HP / WA</label><input id="crpInPhone" type="text" placeholder="0812..." class="w-full px-3 py-2 rounded-xl font-semibold" /></div>
+             <div><label class="block font-bold text-slate-600 mb-1">No. HP / WA</label><input id="crpInPhone" type="tel" inputmode="numeric" placeholder="0812..." class="w-full px-3 py-2 rounded-xl font-semibold" /></div>
              <div><label class="block font-bold text-slate-600 mb-1">Jenis Karpet</label><input id="crpInType" type="text" list="carpetTypeDatalist" required placeholder="Karpet Bulu" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
              <div><label class="block font-bold text-slate-600 mb-1">Ukuran / Jumlah</label><input id="crpInSize" type="text" required placeholder="2x3m (1 Lembar)" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
              <div><label class="block font-bold text-slate-600 mb-1">Harga Cucian (Rp)</label><input id="crpInPrice" type="number" min="1" step="any" required placeholder="65000" class="w-full px-3 py-2 rounded-xl font-extrabold text-indigo-600" /></div>
@@ -3497,10 +3497,21 @@ function buildMealKasbonPage() {
 const empOpts = appState.employees.map(e => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)} (${e.roleType})</option>`).join('');
 const stdMeal = Number(appState.settings.standardDailyMeal) || 15000;
 const ownerMode = isOwner();
+const mealList = appState.mealLogs || [];
+const kasbonList = appState.kasbonLogs || [];
+const mealSelIds = selectedBulkIds.mealLogs || [];
+const kasbonSelIds = selectedBulkIds.kasbonLogs || [];
+const allMealSel = ownerMode && mealList.length > 0 && mealList.every(m => mealSelIds.includes(String(m.id)));
+const allKasbonSel = ownerMode && kasbonList.length > 0 && kasbonList.every(k => kasbonSelIds.includes(String(k.id)));
+const mealIdsJson = escapeHtml(JSON.stringify(mealList.map(m => m.id)));
+const kasbonIdsJson = escapeHtml(JSON.stringify(kasbonList.map(k => k.id)));
 return `
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
     <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
-      <div class="font-extrabold text-slate-900">Input Uang Makan Harian (Standar: ${formatRupiah(stdMeal)})</div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="font-extrabold text-slate-900">Input Uang Makan Harian (Standar: ${formatRupiah(stdMeal)})</div>
+        ${ownerMode && mealSelIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('mealLogs','uang makan')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${mealSelIds.length})</span></button>` : ''}
+      </div>
       <form onsubmit="addMealLog(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
         <div><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="mealEmpId" required class="w-full px-3 py-2 rounded-xl font-bold">${empOpts}</select></div>
         <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="mealDate" type="date" value="${getSystemDateStr()}" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
@@ -3509,26 +3520,34 @@ return `
       </form>
       <div class="border border-slate-100 rounded-xl overflow-hidden">
         <table class="w-full text-left">
-          <thead class="bg-slate-50 text-slate-400 font-bold border-b border-slate-100"><tr><th class="py-2 px-3">Pegawai &amp; Tgl</th><th class="py-2 px-3 text-right">Diambil</th><th class="py-2 px-3 text-right">Aksi</th></tr></thead>
+          <thead class="bg-slate-50 text-slate-400 font-bold border-b border-slate-100"><tr>
+            ${ownerMode ? `<th class="py-2 px-3 w-8"><input type="checkbox" ${allMealSel ? 'checked' : ''} onchange="toggleBulkSelectAll('mealLogs', ${mealIdsJson}, this.checked)" title="Pilih Semua" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
+            <th class="py-2 px-3">Pegawai &amp; Tgl</th><th class="py-2 px-3 text-right">Diambil</th><th class="py-2 px-3 text-right">Aksi</th>
+          </tr></thead>
           <tbody class="divide-y divide-slate-100">
-            ${(appState.mealLogs || []).map(m => {
+            ${mealList.map(m => {
               const emp = appState.employees.find(e => e.id === m.employeeId);
-              return `<tr>
+              const checked = mealSelIds.includes(String(m.id));
+              return `<tr class="${checked ? 'bg-rose-50/40' : ''}">
+                ${ownerMode ? `<td class="py-2 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('mealLogs','${escapeJsAttr(m.id)}',this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
                 <td class="py-2 px-3"><b>${escapeHtml(emp ? emp.name : '-')}</b><div class="text-slate-400">${escapeHtml(m.date)}</div></td>
                 <td class="py-2 px-3 text-right font-bold">${formatRupiah(m.amountTaken)}</td>
                 <td class="py-2 px-3 text-right space-x-2">
                   <button type="button" onclick="openEditFinanceLogModal('MEAL','${escapeJsAttr(m.id)}')" class="text-amber-600 font-bold">Edit</button>
-                  ${ownerMode ? `<button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); renderAll(true);" class="text-rose-600 font-bold">Hapus</button>` : ''}
+                  ${ownerMode ? `<button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); selectedBulkIds.mealLogs=(selectedBulkIds.mealLogs||[]).filter(x=>x!=='${escapeJsAttr(m.id)}'); renderAll(true);" class="text-rose-600 font-bold">Hapus</button>` : ''}
                 </td>
               </tr>`;
-            }).join('') || '<tr><td colspan="3" class="py-6 text-center text-slate-400">Belum ada data uang makan.</td></tr>'}
+            }).join('') || `<tr><td colspan="${ownerMode ? 4 : 3}" class="py-6 text-center text-slate-400">Belum ada data uang makan.</td></tr>`}
           </tbody>
         </table>
       </div>
     </div>
 
     <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
-      <div class="font-extrabold text-slate-900">Input Kasbon Pegawai</div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="font-extrabold text-slate-900">Input Kasbon Pegawai</div>
+        ${ownerMode && kasbonSelIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('kasbonLogs','kasbon')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${kasbonSelIds.length})</span></button>` : ''}
+      </div>
       <form onsubmit="addKasbonLog(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
         <div><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="kasbonEmpId" required class="w-full px-3 py-2 rounded-xl font-bold">${empOpts}</select></div>
         <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="kasbonDate" type="date" value="${getSystemDateStr()}" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
@@ -3537,19 +3556,24 @@ return `
       </form>
       <div class="border border-slate-100 rounded-xl overflow-hidden">
         <table class="w-full text-left">
-          <thead class="bg-slate-50 text-slate-400 font-bold border-b border-slate-100"><tr><th class="py-2 px-3">Pegawai &amp; Tgl</th><th class="py-2 px-3 text-right">Nominal</th><th class="py-2 px-3 text-right">Aksi</th></tr></thead>
+          <thead class="bg-slate-50 text-slate-400 font-bold border-b border-slate-100"><tr>
+            ${ownerMode ? `<th class="py-2 px-3 w-8"><input type="checkbox" ${allKasbonSel ? 'checked' : ''} onchange="toggleBulkSelectAll('kasbonLogs', ${kasbonIdsJson}, this.checked)" title="Pilih Semua" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
+            <th class="py-2 px-3">Pegawai &amp; Tgl</th><th class="py-2 px-3 text-right">Nominal</th><th class="py-2 px-3 text-right">Aksi</th>
+          </tr></thead>
           <tbody class="divide-y divide-slate-100">
-            ${(appState.kasbonLogs || []).map(k => {
+            ${kasbonList.map(k => {
               const emp = appState.employees.find(e => e.id === k.employeeId);
-              return `<tr>
+              const checked = kasbonSelIds.includes(String(k.id));
+              return `<tr class="${checked ? 'bg-rose-50/40' : ''}">
+                ${ownerMode ? `<td class="py-2 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('kasbonLogs','${escapeJsAttr(k.id)}',this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
                 <td class="py-2 px-3"><b>${escapeHtml(emp ? emp.name : '-')}</b><div class="text-slate-400">${escapeHtml(k.date)}</div></td>
                 <td class="py-2 px-3 text-right font-bold text-rose-600">${formatRupiah(k.amount)}</td>
                 <td class="py-2 px-3 text-right space-x-2">
                   <button type="button" onclick="openEditFinanceLogModal('KASBON','${escapeJsAttr(k.id)}')" class="text-amber-600 font-bold">Edit</button>
-                  ${ownerMode ? `<button type="button" onclick="markDeleted('kasbonLogs','${escapeJsAttr(k.id)}'); appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); renderAll(true);" class="text-rose-600 font-bold">Hapus</button>` : ''}
+                  ${ownerMode ? `<button type="button" onclick="markDeleted('kasbonLogs','${escapeJsAttr(k.id)}'); appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); selectedBulkIds.kasbonLogs=(selectedBulkIds.kasbonLogs||[]).filter(x=>x!=='${escapeJsAttr(k.id)}'); renderAll(true);" class="text-rose-600 font-bold">Hapus</button>` : ''}
                 </td>
               </tr>`;
-            }).join('') || '<tr><td colspan="3" class="py-6 text-center text-slate-400">Belum ada data kasbon.</td></tr>'}
+            }).join('') || `<tr><td colspan="${ownerMode ? 4 : 3}" class="py-6 text-center text-slate-400">Belum ada data kasbon.</td></tr>`}
           </tbody>
         </table>
       </div>
