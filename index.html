@@ -2240,7 +2240,7 @@ body.innerHTML = `
            </div>` : ''}
        </div>
        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-         <button type="button" onclick="saveCartToCarQueue()" class="py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold">${recalledId ? 'Simpan Perubahan Antrean' : '← Antrean Kendaraan'}</button>
+         <button type="button" onclick="saveCartToCarQueue()" class="py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-extrabold">${recalledId ? 'Simpan Perubahan Antrean' : (appState.cart.items.some(i => i.carpetOrderId) ? 'Simpan ke Antrean Karpet' : '← Antrean Kendaraan')}</button>
          <button type="button" onclick="completeCheckout()" class="py-2.5 rounded-xl brand-btn text-xs font-extrabold">Checkout & Bayar →</button>
        </div>`;
 }
@@ -2346,6 +2346,24 @@ function saveCartToCarQueue() {
 if (!appState.cart.items.length) return showToast('Keranjang kosong!', 'error');
 for (const it of appState.cart.items) {
 if ((Number(it.price) || 0) <= 0) return showToast(`Harga "${it.name}" harus lebih dari 0!`, 'error');
+}
+const carpetItem = appState.cart.items.find(i => i.carpetOrderId);
+if (carpetItem && !appState.cart.editingCarQueueId) {
+const crp = (appState.carpetOrders || []).find(o => o.id === carpetItem.carpetOrderId);
+if (crp) {
+crp.customer = appState.cart.customer.trim() || crp.customer;
+crp.phone = String(appState.cart.phone || '').trim();
+crp.price = Number(carpetItem.price) || crp.price;
+crp.washerIds = Array.isArray(carpetItem.washerIds) ? [...carpetItem.washerIds] : [];
+appState.cart = { customer: '', phone: '', carBrand: '', plateNumber: '', paymentMethod: 'Cash', cashReceived: 0, cashManuallyEdited: false, editingCarQueueId: null, items: [] };
+closeModal('cartModal');
+appState.activePage = 'pos';
+appState.posSubView = 'CARPET_QUEUE';
+syncAction();
+renderAll(true);
+showToast(`Perubahan tiket karpet ${crp.id} disimpan ke Antrean Karpet!`);
+return;
+}
 }
 const dateIn = getSystemDateStr();
 const existingId = appState.cart.editingCarQueueId;
