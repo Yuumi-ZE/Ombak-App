@@ -509,7 +509,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 </div>
 <div>
 <label class="block font-bold text-slate-600 mb-1">Harga Kesepakatan (Rp)</label>
-<input id="editCrpPrice" type="number" min="1" step="1000" required class="w-full px-3 py-2 rounded-xl font-extrabold text-brand" />
+<input id="editCrpPrice" type="number" min="1"  required class="w-full px-3 py-2 rounded-xl font-extrabold text-brand" />
 </div>
 <div>
 <label class="block font-bold text-slate-600 mb-1">Status Cucian</label>
@@ -705,7 +705,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 <form onsubmit="saveEditedFinanceLog(event)" class="space-y-3 text-xs">
 <div><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="editFinEmp" class="w-full px-3 py-2 rounded-xl font-bold"></select></div>
 <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="editFinDate" type="date" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-<div><label id="editFinAmountLabel" class="block font-bold text-slate-600 mb-1">Nominal (Rp)</label><input id="editFinAmount" type="number" min="0" step="1000" required class="w-full px-3 py-2 rounded-xl font-extrabold" /></div>
+<div><label id="editFinAmountLabel" class="block font-bold text-slate-600 mb-1">Nominal (Rp)</label><input id="editFinAmount" type="number" min="0"  required class="w-full px-3 py-2 rounded-xl font-extrabold" /></div>
 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
 <button type="button" onclick="closeModal('editFinanceLogModal')" class="px-4 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-600">Batal</button>
 <button type="submit" class="px-4 py-2 rounded-xl brand-btn font-extrabold">Simpan Perubahan</button>
@@ -2202,7 +2202,7 @@ body.innerHTML = `
                  <span class="w-6 text-center font-extrabold">${it.qty}</span>
                  <button type="button" onclick="appState.cart.items[${idx}].qty++; renderCartModalBody(); renderAll();" class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold">+</button>
                </div>
-               ${it.customPrice ? `<input type="number" min="0" step="1000" value="${it.price}" onchange="appState.cart.items[${idx}].price=Number(this.value)||0; renderCartModalBody();" class="w-28 px-2.5 py-1 rounded-lg text-right font-extrabold text-indigo-600" />` : `<span class="font-extrabold text-slate-900">${formatRupiah(it.price * it.qty)}</span>`}
+               ${it.customPrice ? `<input type="number" min="0" step="any" value="${it.price}" onchange="appState.cart.items[${idx}].price=Number(this.value)||0; renderCartModalBody();" class="w-28 px-2.5 py-1 rounded-lg text-right font-extrabold text-indigo-600" />` : `<span class="font-extrabold text-slate-900">${formatRupiah(it.price * it.qty)}</span>`}
              </div>
              ${isWashServiceCategory(it.category) ? `
                <div class="pt-2 border-t border-slate-200/70 space-y-1.5">
@@ -2229,7 +2229,7 @@ body.innerHTML = `
            <div class="space-y-2">
              <div class="flex items-center justify-between gap-2">
                <label class="font-bold text-slate-700">Uang Diterima (Rp)</label>
-               <input type="number" min="0" step="1000" value="${Number(appState.cart.cashReceived) || 0}" oninput="appState.cart.cashManuallyEdited=true; appState.cart.cashReceived=Number(this.value)||0; const ch=Math.max(0,(Number(this.value)||0)-${total}); const el=document.getElementById('cartCashChangeVal'); if(el) el.textContent=formatRupiah(ch);" class="w-36 px-3 py-1.5 rounded-xl text-right font-extrabold text-indigo-700" />
+               <input type="number" min="0" step="any" value="${Number(appState.cart.cashReceived) || 0}" oninput="appState.cart.cashManuallyEdited=true; appState.cart.cashReceived=Number(this.value)||0; const ch=Math.max(0,(Number(this.value)||0)-${total}); const el=document.getElementById('cartCashChangeVal'); if(el) el.textContent=formatRupiah(ch);" class="w-36 px-3 py-1.5 rounded-xl text-right font-extrabold text-indigo-700" />
              </div>
              <div class="flex flex-wrap gap-1.5">
                ${suggestions.map(amt => `<button type="button" onclick="applyCashSuggestion(${amt})" class="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-600 hover:text-white border border-indigo-200 font-bold text-indigo-700">${amt === total ? 'Uang Pas' : formatRupiah(amt)}</button>`).join('')}
@@ -2802,7 +2802,7 @@ return `
              <div><label class="block font-bold text-slate-600 mb-1">No. HP / WA</label><input id="crpInPhone" type="text" placeholder="0812..." class="w-full px-3 py-2 rounded-xl font-semibold" /></div>
              <div><label class="block font-bold text-slate-600 mb-1">Jenis Karpet</label><input id="crpInType" type="text" list="carpetTypeDatalist" required placeholder="Karpet Bulu" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
              <div><label class="block font-bold text-slate-600 mb-1">Ukuran / Jumlah</label><input id="crpInSize" type="text" required placeholder="2x3m (1 Lembar)" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-             <div><label class="block font-bold text-slate-600 mb-1">Harga Cucian (Rp)</label><input id="crpInPrice" type="number" min="1000" step="1000" required placeholder="65000" class="w-full px-3 py-2 rounded-xl font-extrabold text-indigo-600" /></div>
+             <div><label class="block font-bold text-slate-600 mb-1">Harga Cucian (Rp)</label><input id="crpInPrice" type="number" min="1000" step="any" required placeholder="65000" class="w-full px-3 py-2 rounded-xl font-extrabold text-indigo-600" /></div>
              <div><label class="block font-bold text-slate-600 mb-1">Status Awal</label><select id="crpInStatus" class="w-full px-3 py-2 rounded-xl font-bold"><option value="DICUCI">Sedang Dicuci / Dijemur</option><option value="SIAP_DIAMBIL">Siap Diambil</option></select></div>
            </div>
            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
@@ -3522,7 +3522,7 @@ return `
            <form onsubmit="appState.mealLogs.unshift({id:'ML-'+Date.now(),employeeId:document.getElementById('mlEmp').value,date:document.getElementById('mlDate').value,amountTaken:Number(document.getElementById('mlTaken').value)||0}); syncAction(); renderAll(true); showToast('Uang makan dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
              <select id="mlEmp" class="px-2.5 py-2 rounded-xl font-bold">${empOpts}</select>
              <input id="mlDate" type="date" value="${getSystemDateStr()}" required class="px-2.5 py-2 rounded-xl font-bold" />
-             <input id="mlTaken" type="number" min="0" step="1000" value="${stdMeal}" class="px-2.5 py-2 rounded-xl font-bold" />
+             <input id="mlTaken" type="number" min="0" step="any" value="${stdMeal}" class="px-2.5 py-2 rounded-xl font-bold" />
              <button type="submit" class="sm:col-span-3 py-2 rounded-xl brand-btn font-extrabold">+ Catat Uang Makan</button>
            </form>
            ${ownerMode && appState.mealLogs.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.mealLogs.every(m => mealSel.includes(m.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('mealLogs', ${escapeHtml(JSON.stringify(appState.mealLogs.map(m => m.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.mealLogs.length})</span></label>${mealSel.length > 0 ? `<button type="button" onclick="deleteBulkSelected('mealLogs', 'uang makan')" class="px-2.5 py-1 rounded-lg btn-rose font-extrabold">Hapus Terpilih (${mealSel.length})</button>` : ''}</div>` : ''}
@@ -3533,7 +3533,7 @@ return `
            <form onsubmit="appState.kasbonLogs.unshift({id:'KB-'+Date.now(),employeeId:document.getElementById('kbEmp').value,date:document.getElementById('kbDate').value,amount:Number(document.getElementById('kbAmt').value)||0}); syncAction(); renderAll(true); showToast('Kasbon dicatat'); return false;" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
              <select id="kbEmp" class="px-2.5 py-2 rounded-xl font-bold">${empOpts}</select>
              <input id="kbDate" type="date" value="${getSystemDateStr()}" required class="px-2.5 py-2 rounded-xl font-bold" />
-             <input id="kbAmt" type="number" min="1000" step="1000" placeholder="Nominal" required class="px-2.5 py-2 rounded-xl font-bold" />
+             <input id="kbAmt" type="number" min="1000" step="any" placeholder="Nominal" required class="px-2.5 py-2 rounded-xl font-bold" />
              <button type="submit" class="sm:col-span-3 py-2 rounded-xl btn-rose font-extrabold">+ Catat Kasbon</button>
            </form>
            ${ownerMode && appState.kasbonLogs.length > 0 ? `<div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-1.5 font-bold cursor-pointer"><input type="checkbox" ${appState.kasbonLogs.every(k => kasbonSel.includes(k.id)) ? 'checked' : ''} onchange="toggleBulkSelectAll('kasbonLogs', ${escapeHtml(JSON.stringify(appState.kasbonLogs.map(k => k.id)))}, this.checked)" class="w-4 h-4 accent-rose-600" /><span>Pilih Semua (${appState.kasbonLogs.length})</span></label>${kasbonSel.length > 0 ? `<button type="button" onclick="deleteBulkSelected('kasbonLogs', 'kasbon')" class="px-2.5 py-1 rounded-lg btn-rose font-extrabold">Hapus Terpilih (${kasbonSel.length})</button>` : ''}</div>` : ''}
