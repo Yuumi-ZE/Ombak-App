@@ -737,6 +737,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 </div>
 
 <datalist id="carBrandDatalist"></datalist>
+<datalist id="customerNameDatalist"></datalist>
 <datalist id="carpetTypeDatalist">
 <option value="Karpet Rumah / Bulu"></option>
 <option value="Karpet Permadani / Turki"></option>
@@ -869,12 +870,12 @@ function formatPlateLabel(plate) {
 const p = String(plate || '').trim();
 return p || 'Umum';
 }
-function formatWaUrl(phone, customerName = '') {
+function formatWaUrl(phone, customerName = '', itemType = 'kendaraan') {
 let cleaned = String(phone || '').replace(/[^0-9]/g, '');
 if (!cleaned) return '';
 if (cleaned.startsWith('0')) cleaned = '62' + cleaned.slice(1);
 else if (!cleaned.startsWith('62')) cleaned = '62' + cleaned;
-const msg = customerName ? `?text=${encodeURIComponent(`Halo ${customerName}, kami ingin menginformasikan bahwa kendaraan anda sudah bisa di ambil, terima kasih`)}` : '';
+const msg = customerName ? `?text=${encodeURIComponent(`Halo ${customerName}, kami ingin menginformasikan bahwa ${itemType} anda sudah bisa di ambil, terima kasih`)}` : '';
 return `https://wa.me/${cleaned}${msg}`;
 }
 function isCarpetItem(it) {
@@ -2168,6 +2169,7 @@ if (!appState.cart.items.length) {
 body.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">Keranjang masih kosong. Pilih layanan dari Katalog POS, Antrean Mobil, atau Antrean Karpet.</div>`;
 return;
 }
+renderCustomerDatalist();
 const total = getCartTotal();
 if (!appState.cart.cashManuallyEdited && appState.cart.paymentMethod === 'Cash') appState.cart.cashReceived = total;
 const change = Math.max(0, (Number(appState.cart.cashReceived) || 0) - total);
@@ -2181,7 +2183,7 @@ body.innerHTML = `
            <button type="button" onclick="appState.cart.editingCarQueueId=null; renderCartModalBody();" class="text-sky-700 underline font-bold">Lepas</button>
          </div>` : ''}
        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-         <input type="text" placeholder="Nama Pelanggan" value="${escapeHtml(appState.cart.customer)}" oninput="appState.cart.customer=this.value" class="px-3 py-2 rounded-xl font-semibold" />
+         <input type="text" list="customerNameDatalist" placeholder="Nama Pelanggan" value="${escapeHtml(appState.cart.customer)}" oninput="handleCartCustomerInput(this.value)" onchange="handleCartCustomerInput(this.value, true)" class="px-3 py-2 rounded-xl font-semibold" />
          <input type="tel" placeholder="No. HP / WhatsApp (Opsional)" value="${escapeHtml(appState.cart.phone || '')}" oninput="appState.cart.phone=this.value" class="px-3 py-2 rounded-xl font-semibold" />
          <input type="text" list="carBrandDatalist" placeholder="Kendaraan / Merek Mobil" value="${escapeHtml(appState.cart.carBrand)}" oninput="appState.cart.carBrand=this.value" class="px-3 py-2 rounded-xl font-semibold" />
          <input type="text" placeholder="Plat (Opsional)" value="${escapeHtml(appState.cart.plateNumber)}" oninput="appState.cart.plateNumber=this.value" class="px-3 py-2 rounded-xl font-bold uppercase" />
@@ -2210,6 +2212,12 @@ body.innerHTML = `
                  }).join('')}</div>
                </div>` : ''}
            </div>`).join('')}
+       </div>
+       <div class="p-2.5 rounded-2xl bg-slate-50 border border-dashed border-indigo-200 text-xs">
+         <select onchange="if(this.value){ addItemToCartInModal(this.value); this.value=''; }" class="w-full px-3 py-2 rounded-xl font-bold text-indigo-700 bg-white">
+           <option value="">+ Tambah layanan / menu ke pesanan ini...</option>
+           ${(appState.catalog || []).map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${c.category}) — ${formatRupiah(c.price)}</option>`).join('')}
+         </select>
        </div>
        <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 space-y-2.5 text-xs">
          <div class="flex justify-between text-sm font-extrabold text-slate-900"><span>Total Tagihan</span><span class="text-indigo-700">${formatRupiah(total)}</span></div>
@@ -2263,6 +2271,75 @@ if (exists) return;
 appState.vehicles.push(name);
 renderVehicleDatalist();
 saveAppState(true);
+}
+
+function getKnownCustomersMap() {
+const map = new Map();
+const addEntry = (name, phone, carBrand, plateNumber) => {
+const cleanName = String(name || '').trim();
+if (!cleanName || cleanName.toLowerCase() === 'pelanggan umum') return;
+const key = cleanName.toLowerCase();
+if (!map.has(key)) {
+map.set(key, {
+name: cleanName,
+phone: String(phone || '').trim(),
+carBrand: String(carBrand || '').trim(),
+plateNumber: (plateNumber && plateNumber !== 'Umum') ? String(plateNumber).trim() : '',
+});
+} else {
+const ex = map.get(key);
+if (!ex.phone && phone) ex.phone = String(phone).trim();
+if (!ex.carBrand && carBrand) ex.carBrand = String(carBrand).trim();
+if (!ex.plateNumber && plateNumber && plateNumber !== 'Umum') ex.plateNumber = String(plateNumber).trim();
+}
+};
+(appState.transactions || []).forEach(t => addEntry(t.customer, t.phone, t.carBrand, t.plateNumber));
+(appState.carQueue || []).forEach(q => addEntry(q.customer, q.phone, q.carBrand, q.plateNumber));
+(appState.carpetOrders || []).forEach(c => addEntry(c.customer, c.phone, '', ''));
+return map;
+}
+
+function renderCustomerDatalist() {
+const dl = document.getElementById('customerNameDatalist');
+if (!dl) return;
+const customers = Array.from(getKnownCustomersMap().values());
+dl.innerHTML = customers.map(c => `<option value="${escapeHtml(c.name)}"></option>`).join('');
+}
+
+function handleCartCustomerInput(val, isSelect = false) {
+appState.cart.customer = val;
+const clean = String(val || '').trim().toLowerCase();
+if (!clean) return;
+const matched = getKnownCustomersMap().get(clean);
+if (matched && (isSelect || (!appState.cart.phone && matched.phone) || (!appState.cart.carBrand && matched.carBrand))) {
+let changed = false;
+if (!appState.cart.phone && matched.phone) { appState.cart.phone = matched.phone; changed = true; }
+if (!appState.cart.carBrand && matched.carBrand) { appState.cart.carBrand = matched.carBrand; changed = true; }
+if (!appState.cart.plateNumber && matched.plateNumber) { appState.cart.plateNumber = matched.plateNumber; changed = true; }
+if (changed) renderCartModalBody();
+}
+}
+
+function handleCarpetCustomerInput(val) {
+const clean = String(val || '').trim().toLowerCase();
+if (!clean) return;
+const matched = getKnownCustomersMap().get(clean);
+if (matched && matched.phone) {
+const phoneEl = document.getElementById('crpInPhone');
+if (phoneEl && !phoneEl.value) phoneEl.value = matched.phone;
+}
+}
+
+function addItemToCartInModal(catId) {
+const cat = (appState.catalog || []).find(c => c.id === catId);
+if (!cat) return;
+const ex = appState.cart.items.find(i => i.itemId === catId && !i.carpetOrderId);
+if (ex) ex.qty += 1;
+else appState.cart.items.push({ itemId: cat.id, name: cat.name, category: cat.category, price: cat.price, customPrice: Boolean(cat.allowCustomPrice), qty: 1, washerIds: [], carpetOrderId: null });
+if (!appState.cart.cashManuallyEdited) appState.cart.cashReceived = getCartTotal();
+renderCartModalBody();
+renderAll(true);
+showToast(`"${cat.name}" ditambah ke pesanan`);
 }
 
 function saveCartToCarQueue() {
@@ -2640,6 +2717,7 @@ return `<button type="button" onclick="${fnName}('${escapeJsAttr(cw.id)}')" clas
 }).join('');
 }
 function buildCarpetDropOffFormHtml() {
+renderCustomerDatalist();
 return `
        <div class="max-w-2xl mx-auto w-full force-light-surface p-4 sm:p-6 rounded-2xl border shadow-card space-y-4">
          <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2651,7 +2729,7 @@ return `
          </div>
          <form onsubmit="addNewCarpetOrder(event)" class="space-y-3 text-xs">
            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-             <div><label class="block font-bold text-slate-600 mb-1">Nama Pelanggan</label><input id="crpInCustomer" type="text" required placeholder="Cth: Ibu Sari" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
+             <div><label class="block font-bold text-slate-600 mb-1">Nama Pelanggan</label><input id="crpInCustomer" type="text" list="customerNameDatalist" oninput="handleCarpetCustomerInput(this.value)" onchange="handleCarpetCustomerInput(this.value)" required placeholder="Cth: Ibu Sari" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
              <div><label class="block font-bold text-slate-600 mb-1">No. HP / WA</label><input id="crpInPhone" type="text" placeholder="0812..." class="w-full px-3 py-2 rounded-xl font-semibold" /></div>
              <div><label class="block font-bold text-slate-600 mb-1">Jenis Karpet</label><input id="crpInType" type="text" list="carpetTypeDatalist" required placeholder="Karpet Bulu" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
              <div><label class="block font-bold text-slate-600 mb-1">Ukuran / Jumlah</label><input id="crpInSize" type="text" required placeholder="2x3m (1 Lembar)" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
@@ -2721,6 +2799,7 @@ return `
                    <div class="flex items-center gap-1">
                      ${!isLunas && !isSiap ? `<button type="button" onclick="markCarpetReady('${escapeJsAttr(ord.id)}')" class="px-2 py-1 rounded-xl bg-sky-50 hover:bg-sky-600 text-sky-700 hover:text-white font-bold">Siap</button>` : ''}
                      ${!isLunas && isSiap ? `<button type="button" onclick="markCarpetWashing('${escapeJsAttr(ord.id)}')" class="px-2 py-1 rounded-xl bg-slate-100 text-slate-600 font-bold">Batal</button>` : ''}
+                     ${ord.phone && formatWaUrl(ord.phone, ord.customer, 'karpet') ? `<a href="${formatWaUrl(ord.phone, ord.customer, 'karpet')}" target="_blank" rel="noopener noreferrer" class="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white" title="Kirim Pesan WhatsApp">${icon('message-circle','w-3.5 h-3.5')}</a>` : ''}
                      ${!isLunas ? `<button type="button" onclick="openEditCarpetOrderModal('${escapeJsAttr(ord.id)}')" class="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white" title="Edit Tiket">${icon('pencil','w-3.5 h-3.5')}</button>` : ''}
                      <button type="button" onclick="deleteCarpetOrder('${escapeJsAttr(ord.id)}')" class="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white" title="Hapus">${icon('trash-2','w-3.5 h-3.5')}</button>
                    </div>
@@ -3952,6 +4031,7 @@ async function testPrintBluetooth() {
 // =========================================================================
 window.addEventListener('DOMContentLoaded', () => {
   renderVehicleDatalist();
+  renderCustomerDatalist();
   renderAll(true);
   if (hasSupabaseConfig()) {
     initSupabaseAndPull(false);
