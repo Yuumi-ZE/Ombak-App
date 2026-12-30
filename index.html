@@ -3505,80 +3505,134 @@ const allMealSel = ownerMode && mealList.length > 0 && mealList.every(m => mealS
 const allKasbonSel = ownerMode && kasbonList.length > 0 && kasbonList.every(k => kasbonSelIds.includes(String(k.id)));
 const mealIdsJson = escapeHtml(JSON.stringify(mealList.map(m => m.id)));
 const kasbonIdsJson = escapeHtml(JSON.stringify(kasbonList.map(k => k.id)));
+const mealEligibleCount = (appState.employees || []).filter(e => e.getsMealAllowance).length;
+
 return `
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-    <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
+  <div class="space-y-4 text-xs">
+    <!-- FORM INPUT UANG MAKAN MASSAL -->
+    <div class="force-light-surface p-4 rounded-2xl border border-indigo-200/80 shadow-card space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="font-extrabold text-slate-900">Input Uang Makan Harian (Standar: ${formatRupiah(stdMeal)})</div>
-        ${ownerMode && mealSelIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('mealLogs','uang makan')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${mealSelIds.length})</span></button>` : ''}
+        <div>
+          <div class="font-extrabold text-indigo-700 text-sm">Input Uang Makan Massal (Kolektif)</div>
+          <div class="text-slate-500">Catat uang makan sekaligus untuk <b>${mealEligibleCount} pegawai</b> yang berhak dapat uang makan (Standar: ${formatRupiah(stdMeal)})</div>
+        </div>
       </div>
-      <form onsubmit="addMealLog(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-        <div><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="mealEmpId" required class="w-full px-3 py-2 rounded-xl font-bold">${empOpts}</select></div>
-        <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="mealDate" type="date" value="${getSystemDateStr()}" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-        <div><label class="block font-bold text-slate-600 mb-1">Diambil (Rp)</label><input id="mealAmount" type="number" min="0" step="any" value="${stdMeal}" required class="w-full px-3 py-2 rounded-xl font-extrabold" /></div>
-        <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl brand-btn font-extrabold">+ Simpan Uang Makan</button>
+      <form onsubmit="addBulkMealLogs(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+        <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="bulkMealDate" type="date" value="${getSystemDateStr()}" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
+        <div><label class="block font-bold text-slate-600 mb-1">Diambil per Pegawai (Rp)</label><input id="bulkMealAmount" type="number" min="0" step="any" value="${stdMeal}" required class="w-full px-3 py-2 rounded-xl font-extrabold text-indigo-700" /></div>
+        <button type="submit" class="py-2.5 px-4 rounded-xl btn-emerald font-extrabold">+ Simpan Massal (${mealEligibleCount} Pegawai)</button>
       </form>
-      <div class="border border-slate-100 rounded-xl overflow-hidden">
-        <table class="w-full text-left">
-          <thead class="bg-slate-50 text-slate-400 font-bold border-b border-slate-100"><tr>
-            ${ownerMode ? `<th class="py-2 px-3 w-8"><input type="checkbox" ${allMealSel ? 'checked' : ''} onchange="toggleBulkSelectAll('mealLogs', ${mealIdsJson}, this.checked)" title="Pilih Semua" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
-            <th class="py-2 px-3">Pegawai &amp; Tgl</th><th class="py-2 px-3 text-right">Diambil</th><th class="py-2 px-3 text-right">Aksi</th>
-          </tr></thead>
-          <tbody class="divide-y divide-slate-100">
-            ${mealList.map(m => {
-              const emp = appState.employees.find(e => e.id === m.employeeId);
-              const checked = mealSelIds.includes(String(m.id));
-              return `<tr class="${checked ? 'bg-rose-50/40' : ''}">
-                ${ownerMode ? `<td class="py-2 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('mealLogs','${escapeJsAttr(m.id)}',this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
-                <td class="py-2 px-3"><b>${escapeHtml(emp ? emp.name : '-')}</b><div class="text-slate-400">${escapeHtml(m.date)}</div></td>
-                <td class="py-2 px-3 text-right font-bold">${formatRupiah(m.amountTaken)}</td>
-                <td class="py-2 px-3 text-right space-x-2">
-                  <button type="button" onclick="openEditFinanceLogModal('MEAL','${escapeJsAttr(m.id)}')" class="text-amber-600 font-bold">Edit</button>
-                  ${ownerMode ? `<button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); selectedBulkIds.mealLogs=(selectedBulkIds.mealLogs||[]).filter(x=>x!=='${escapeJsAttr(m.id)}'); renderAll(true);" class="text-rose-600 font-bold">Hapus</button>` : ''}
-                </td>
-              </tr>`;
-            }).join('') || `<tr><td colspan="${ownerMode ? 4 : 3}" class="py-6 text-center text-slate-400">Belum ada data uang makan.</td></tr>`}
-          </tbody>
-        </table>
-      </div>
     </div>
 
-    <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="font-extrabold text-slate-900">Input Kasbon Pegawai</div>
-        ${ownerMode && kasbonSelIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('kasbonLogs','kasbon')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${kasbonSelIds.length})</span></button>` : ''}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- KOLOM UANG MAKAN HARIAN -->
+      <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-extrabold text-slate-900">Input Uang Makan Harian (Standar: ${formatRupiah(stdMeal)})</div>
+          ${ownerMode && mealSelIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('mealLogs','uang makan')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${mealSelIds.length})</span></button>` : ''}
+        </div>
+        <form onsubmit="addMealLog(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+          <div><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="mealEmpId" required class="w-full px-3 py-2 rounded-xl font-bold">${empOpts}</select></div>
+          <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="mealDate" type="date" value="${getSystemDateStr()}" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
+          <div><label class="block font-bold text-slate-600 mb-1">Diambil (Rp)</label><input id="mealAmount" type="number" min="0" step="any" value="${stdMeal}" required class="w-full px-3 py-2 rounded-xl font-extrabold" /></div>
+          <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl brand-btn font-extrabold">+ Simpan Uang Makan</button>
+        </form>
+        <div class="border border-slate-100 rounded-xl overflow-x-auto">
+          <table class="w-full text-left min-w-[420px]">
+            <thead class="bg-slate-50 text-slate-400 font-bold border-b border-slate-100"><tr>
+              ${ownerMode ? `<th class="py-2 px-3 w-8"><input type="checkbox" ${allMealSel ? 'checked' : ''} onchange="toggleBulkSelectAll('mealLogs', ${mealIdsJson}, this.checked)" title="Pilih Semua" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
+              <th class="py-2 px-3">Pegawai &amp; Tgl</th>
+              <th class="py-2 px-3 text-right">Diambil</th>
+              <th class="py-2 px-3 text-right">Sisa / Minus</th>
+              <th class="py-2 px-3 text-right">Aksi</th>
+            </tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${mealList.map(m => {
+                const emp = appState.employees.find(e => e.id === m.employeeId);
+                const checked = mealSelIds.includes(String(m.id));
+                const taken = Number(m.amountTaken) || 0;
+                const diff = stdMeal - taken;
+                const diffLabel = diff === 0
+                  ? '<span class="text-slate-400 font-semibold">Pas (Rp 0)</span>'
+                  : diff > 0
+                    ? `<span class="text-emerald-600 font-extrabold">+${formatRupiah(diff)}</span>`
+                    : `<span class="text-rose-600 font-extrabold">-${formatRupiah(Math.abs(diff))}</span>`;
+                return `<tr class="${checked ? 'bg-rose-50/40' : ''}">
+                  ${ownerMode ? `<td class="py-2 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('mealLogs','${escapeJsAttr(m.id)}',this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
+                  <td class="py-2 px-3"><b>${escapeHtml(emp ? emp.name : '-')}</b><div class="text-slate-400">${escapeHtml(m.date)}</div></td>
+                  <td class="py-2 px-3 text-right font-bold text-slate-800">${formatRupiah(taken)}</td>
+                  <td class="py-2 px-3 text-right">${diffLabel}</td>
+                  <td class="py-2 px-3 text-right space-x-2 whitespace-nowrap">
+                    <button type="button" onclick="openEditFinanceLogModal('MEAL','${escapeJsAttr(m.id)}')" class="text-amber-600 font-bold">Edit</button>
+                    ${ownerMode ? `<button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); selectedBulkIds.mealLogs=(selectedBulkIds.mealLogs||[]).filter(x=>x!=='${escapeJsAttr(m.id)}'); renderAll(true);" class="text-rose-600 font-bold">Hapus</button>` : ''}
+                  </td>
+                </tr>`;
+              }).join('') || `<tr><td colspan="${ownerMode ? 5 : 4}" class="py-6 text-center text-slate-400">Belum ada data uang makan.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
       </div>
-      <form onsubmit="addKasbonLog(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-        <div><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="kasbonEmpId" required class="w-full px-3 py-2 rounded-xl font-bold">${empOpts}</select></div>
-        <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="kasbonDate" type="date" value="${getSystemDateStr()}" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-        <div><label class="block font-bold text-slate-600 mb-1">Nominal (Rp)</label><input id="kasbonAmount" type="number" min="1" step="any" required placeholder="50000" class="w-full px-3 py-2 rounded-xl font-extrabold text-rose-600" /></div>
-        <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl btn-rose font-extrabold">+ Simpan Kasbon</button>
-      </form>
-      <div class="border border-slate-100 rounded-xl overflow-hidden">
-        <table class="w-full text-left">
-          <thead class="bg-slate-50 text-slate-400 font-bold border-b border-slate-100"><tr>
-            ${ownerMode ? `<th class="py-2 px-3 w-8"><input type="checkbox" ${allKasbonSel ? 'checked' : ''} onchange="toggleBulkSelectAll('kasbonLogs', ${kasbonIdsJson}, this.checked)" title="Pilih Semua" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
-            <th class="py-2 px-3">Pegawai &amp; Tgl</th><th class="py-2 px-3 text-right">Nominal</th><th class="py-2 px-3 text-right">Aksi</th>
-          </tr></thead>
-          <tbody class="divide-y divide-slate-100">
-            ${kasbonList.map(k => {
-              const emp = appState.employees.find(e => e.id === k.employeeId);
-              const checked = kasbonSelIds.includes(String(k.id));
-              return `<tr class="${checked ? 'bg-rose-50/40' : ''}">
-                ${ownerMode ? `<td class="py-2 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('kasbonLogs','${escapeJsAttr(k.id)}',this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
-                <td class="py-2 px-3"><b>${escapeHtml(emp ? emp.name : '-')}</b><div class="text-slate-400">${escapeHtml(k.date)}</div></td>
-                <td class="py-2 px-3 text-right font-bold text-rose-600">${formatRupiah(k.amount)}</td>
-                <td class="py-2 px-3 text-right space-x-2">
-                  <button type="button" onclick="openEditFinanceLogModal('KASBON','${escapeJsAttr(k.id)}')" class="text-amber-600 font-bold">Edit</button>
-                  ${ownerMode ? `<button type="button" onclick="markDeleted('kasbonLogs','${escapeJsAttr(k.id)}'); appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); selectedBulkIds.kasbonLogs=(selectedBulkIds.kasbonLogs||[]).filter(x=>x!=='${escapeJsAttr(k.id)}'); renderAll(true);" class="text-rose-600 font-bold">Hapus</button>` : ''}
-                </td>
-              </tr>`;
-            }).join('') || `<tr><td colspan="${ownerMode ? 4 : 3}" class="py-6 text-center text-slate-400">Belum ada data kasbon.</td></tr>`}
-          </tbody>
-        </table>
+
+      <!-- KOLOM KASBON PEGAWAI -->
+      <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="font-extrabold text-slate-900">Input Kasbon Pegawai</div>
+          ${ownerMode && kasbonSelIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('kasbonLogs','kasbon')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${kasbonSelIds.length})</span></button>` : ''}
+        </div>
+        <form onsubmit="addKasbonLog(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+          <div><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="kasbonEmpId" required class="w-full px-3 py-2 rounded-xl font-bold">${empOpts}</select></div>
+          <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="kasbonDate" type="date" value="${getSystemDateStr()}" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
+          <div><label class="block font-bold text-slate-600 mb-1">Nominal (Rp)</label><input id="kasbonAmount" type="number" min="1" step="any" required placeholder="50000" class="w-full px-3 py-2 rounded-xl font-extrabold text-rose-600" /></div>
+          <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl btn-rose font-extrabold">+ Simpan Kasbon</button>
+        </form>
+        <div class="border border-slate-100 rounded-xl overflow-x-auto">
+          <table class="w-full text-left min-w-[340px]">
+            <thead class="bg-slate-50 text-slate-400 font-bold border-b border-slate-100"><tr>
+              ${ownerMode ? `<th class="py-2 px-3 w-8"><input type="checkbox" ${allKasbonSel ? 'checked' : ''} onchange="toggleBulkSelectAll('kasbonLogs', ${kasbonIdsJson}, this.checked)" title="Pilih Semua" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
+              <th class="py-2 px-3">Pegawai &amp; Tgl</th><th class="py-2 px-3 text-right">Nominal</th><th class="py-2 px-3 text-right">Aksi</th>
+            </tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${kasbonList.map(k => {
+                const emp = appState.employees.find(e => e.id === k.employeeId);
+                const checked = kasbonSelIds.includes(String(k.id));
+                return `<tr class="${checked ? 'bg-rose-50/40' : ''}">
+                  ${ownerMode ? `<td class="py-2 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('kasbonLogs','${escapeJsAttr(k.id)}',this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
+                  <td class="py-2 px-3"><b>${escapeHtml(emp ? emp.name : '-')}</b><div class="text-slate-400">${escapeHtml(k.date)}</div></td>
+                  <td class="py-2 px-3 text-right font-bold text-rose-600">${formatRupiah(k.amount)}</td>
+                  <td class="py-2 px-3 text-right space-x-2 whitespace-nowrap">
+                    <button type="button" onclick="openEditFinanceLogModal('KASBON','${escapeJsAttr(k.id)}')" class="text-amber-600 font-bold">Edit</button>
+                    ${ownerMode ? `<button type="button" onclick="markDeleted('kasbonLogs','${escapeJsAttr(k.id)}'); appState.kasbonLogs=appState.kasbonLogs.filter(x=>x.id!=='${escapeJsAttr(k.id)}'); selectedBulkIds.kasbonLogs=(selectedBulkIds.kasbonLogs||[]).filter(x=>x!=='${escapeJsAttr(k.id)}'); renderAll(true);" class="text-rose-600 font-bold">Hapus</button>` : ''}
+                  </td>
+                </tr>`;
+              }).join('') || `<tr><td colspan="${ownerMode ? 4 : 3}" class="py-6 text-center text-slate-400">Belum ada data kasbon.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>`;
+}
+
+function addBulkMealLogs(e) {
+  e.preventDefault();
+  const date = document.getElementById('bulkMealDate').value;
+  const amountTaken = Number(document.getElementById('bulkMealAmount').value) || 0;
+  const eligible = (appState.employees || []).filter(emp => emp.getsMealAllowance);
+  if (!eligible.length) {
+    return showToast('Tidak ada pegawai yang berhak mendapat uang makan.', 'warning');
+  }
+  const now = Date.now();
+  eligible.forEach((emp, idx) => {
+    appState.mealLogs.unshift({
+      id: `MEAL-${now}-${idx}`,
+      employeeId: emp.id,
+      date,
+      amountTaken,
+    });
+  });
+  syncAction();
+  renderAll(true);
+  showToast(`Uang makan massal disimpan untuk ${eligible.length} pegawai!`);
 }
 
 function addMealLog(e) {
@@ -3742,6 +3796,8 @@ function saveEditedCatalogItem(e) {
 }
 
 function buildAdminUsersPage() {
+const perms = appState.settings.nonOwnerPermissions || {};
+const ownerMode = isOwner();
 return `
   <div class="space-y-4 text-xs">
     <form onsubmit="addNewUser(event)" class="force-light-surface p-4 rounded-2xl border shadow-card grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end">
@@ -3751,17 +3807,60 @@ return `
       <div><label class="block font-bold text-slate-600 mb-1">Role</label><select id="newUsrRole" class="w-full px-3 py-2 rounded-xl font-bold"><option value="KASIR">KASIR</option><option value="OWNER">OWNER</option></select></div>
       <button type="submit" class="py-2.5 rounded-xl brand-btn font-extrabold">+ Tambah User</button>
     </form>
+
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
       ${appState.users.map(u => `
         <div class="force-light-surface p-4 rounded-2xl border shadow-card flex items-center justify-between gap-2">
           <div>
             <div class="text-sm font-extrabold text-slate-900">${escapeHtml(u.name)}</div>
             <div class="text-slate-500">@${escapeHtml(u.username)} • <b class="text-indigo-600">${escapeHtml(u.role)}</b></div>
+            <div class="text-[11px] text-slate-400">Password: <span class="font-mono font-bold text-slate-600">${escapeHtml(u.password)}</span></div>
           </div>
-          ${u.id !== 'usr-owner' ? `<button type="button" onclick="markDeleted('users','${escapeJsAttr(u.id)}'); appState.users=appState.users.filter(x=>x.id!=='${escapeJsAttr(u.id)}'); renderAll(true);" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white">${icon('trash-2','w-3.5 h-3.5')}</button>` : ''}
+          <div class="flex gap-1.5">
+            ${ownerMode ? `<button type="button" onclick="editUserPassword('${escapeJsAttr(u.id)}')" class="p-2 rounded-xl bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white" title="Edit Password">${icon('pencil','w-3.5 h-3.5')}</button>` : ''}
+            ${u.id !== 'usr-owner' && ownerMode ? `<button type="button" onclick="markDeleted('users','${escapeJsAttr(u.id)}'); appState.users=appState.users.filter(x=>x.id!=='${escapeJsAttr(u.id)}'); renderAll(true);" class="p-2 rounded-xl bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white" title="Hapus User">${icon('trash-2','w-3.5 h-3.5')}</button>` : ''}
+          </div>
         </div>`).join('')}
     </div>
+
+    ${ownerMode ? `
+      <div class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Hak Akses Kasir (Non-Owner)</h3>
+          <p class="text-slate-500">Atur menu &amp; aksi yang diizinkan untuk akun dengan role KASIR</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          ${[
+            ['canAccessHistory', 'Akses Menu Riwayat Transaksi'],
+            ['canAccessMealKasbon', 'Akses Menu Uang Makan & Kasbon'],
+            ['canAccessPayroll', 'Akses Menu Slip Gaji'],
+            ['canAccessAdmin', 'Akses Menu Manajemen Admin'],
+            ['canReprintReceipt', 'Izinkan Cetak Ulang Struk'],
+            ['canEditTransaction', 'Izinkan Edit Transaksi'],
+            ['canDeleteTransaction', 'Izinkan Hapus Transaksi'],
+          ].map(([key, label]) => `
+            <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 cursor-pointer hover:border-indigo-300">
+              <input type="checkbox" ${perms[key] ? 'checked' : ''} onchange="toggleNonOwnerPerm('${key}', this.checked)" class="w-4 h-4 accent-indigo-600" />
+              <span class="font-bold text-slate-700">${label}</span>
+            </label>`).join('')}
+        </div>
+      </div>` : ''}
   </div>`;
+}
+function toggleNonOwnerPerm(key, val) {
+  if (!appState.settings.nonOwnerPermissions) appState.settings.nonOwnerPermissions = {};
+  appState.settings.nonOwnerPermissions[key] = Boolean(val);
+  syncAction();
+  renderAll(true);
+  showToast('Hak akses Kasir diperbarui!');
+}
+function editUserPassword(userId) {
+  const u = appState.users.find(x => x.id === userId);
+  if (!u) return;
+  openAccountProfileModal();
+  if (u.id !== appState.currentUserId) {
+    document.getElementById('accountProfileSubtitle').textContent = `Edit akun: @${u.username}`;
+  }
 }
 function addNewUser(e) {
   e.preventDefault();
@@ -3781,6 +3880,8 @@ function addNewUser(e) {
 // SETTINGS & THERMAL PRINTER
 // =========================================================================
 let lastFormattedReceiptText = '';
+let btPrinterDevice = null;
+let btPrinterCharacteristic = null;
 
 function centerThermalText(text, width) {
   const s = String(text || '');
@@ -3794,7 +3895,143 @@ function formatThermalLine(left, right, width) {
   const space = Math.max(1, width - l.length - r.length);
   return l + ' '.repeat(space) + r;
 }
-function handleReceiptPrintClick() {
+
+async function connectBluetoothPrinter() {
+  if (!navigator.bluetooth) {
+    return showToast('Browser ini belum mendukung Web Bluetooth. Gunakan Chrome/Edge di Android/Desktop atau pakai mode Browser Print.', 'warning');
+  }
+  try {
+    showToast('Mencari perangkat printer Bluetooth...');
+    const device = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [
+        '000018f0-0000-1000-8000-00805f9b34fb',
+        'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+        '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+        '0000ff00-0000-1000-8000-00805f9b34fb'
+      ]
+    });
+    const server = await device.gatt.connect();
+    const services = await server.getPrimaryServices();
+    let writableChar = null;
+    for (const svc of services) {
+      const chars = await svc.getCharacteristics();
+      for (const ch of chars) {
+        if (ch.properties.write || ch.properties.writeWithoutResponse) {
+          writableChar = ch;
+          break;
+        }
+      }
+      if (writableChar) break;
+    }
+    if (!writableChar) {
+      throw new Error('Karakteristik tulis (write) tidak ditemukan pada printer ini.');
+    }
+    btPrinterDevice = device;
+    btPrinterCharacteristic = writableChar;
+    device.addEventListener('gattserverdisconnected', () => {
+      btPrinterCharacteristic = null;
+      appState.settings.printer.connected = false;
+      renderAll(true);
+      showToast('Koneksi printer Bluetooth terputus.', 'warning');
+    });
+    appState.settings.printer.connected = true;
+    appState.settings.printer.connection = 'BLUETOOTH';
+    appState.settings.printer.deviceName = device.name || 'Printer Bluetooth';
+    syncAction();
+    renderAll(true);
+    showToast(`Berhasil terhubung ke ${appState.settings.printer.deviceName}!`);
+  } catch (err) {
+    if (err && err.name === 'NotFoundError') return;
+    showToast('Gagal menghubungkan Bluetooth: ' + (err.message || err), 'error');
+  }
+}
+
+function disconnectBluetoothPrinter() {
+  try {
+    if (btPrinterDevice && btPrinterDevice.gatt && btPrinterDevice.gatt.connected) {
+      btPrinterDevice.gatt.disconnect();
+    }
+  } catch (_) {}
+  btPrinterDevice = null;
+  btPrinterCharacteristic = null;
+  appState.settings.printer.connected = false;
+  appState.settings.printer.deviceName = '';
+  syncAction();
+  renderAll(true);
+  showToast('Printer Bluetooth diputuskan.', 'warning');
+}
+
+async function writeTextToBluetoothPrinter(text) {
+  if (!btPrinterCharacteristic) {
+    throw new Error('Printer Bluetooth belum terhubung.');
+  }
+  const encoder = new TextEncoder();
+  const initBytes = new Uint8Array([0x1B, 0x40]);
+  const textBytes = encoder.encode(String(text || '') + '\n\n\n');
+  const payload = new Uint8Array(initBytes.length + textBytes.length);
+  payload.set(initBytes, 0);
+  payload.set(textBytes, initBytes.length);
+  const chunkSize = 100;
+  for (let i = 0; i < payload.length; i += chunkSize) {
+    const chunk = payload.slice(i, i + chunkSize);
+    if (btPrinterCharacteristic.writeValueWithoutResponse) {
+      await btPrinterCharacteristic.writeValueWithoutResponse(chunk);
+    } else {
+      await btPrinterCharacteristic.writeValue(chunk);
+    }
+  }
+}
+
+async function testPrintBluetoothPrinter() {
+  const paperWidth = (appState.settings?.printer?.paperSize || '58mm') === '80mm' ? 42 : 32;
+  const dash = '-'.repeat(paperWidth);
+  const sample = [
+    centerThermalText(appState.settings?.receipt?.storeName || 'Ombak POS & Carwash', paperWidth),
+    dash,
+    centerThermalText('TEST PRINT BLUETOOTH BERHASIL', paperWidth),
+    centerThermalText(`Kertas: ${appState.settings?.printer?.paperSize || '58mm'}`, paperWidth),
+    centerThermalText(`${getSystemDateStr()} ${getSystemTimeStr()}`, paperWidth),
+    dash,
+  ].join('\n');
+
+  if (btPrinterCharacteristic) {
+    try {
+      await writeTextToBluetoothPrinter(sample);
+      showToast('Test print terkirim ke printer Bluetooth!');
+    } catch (err) {
+      showToast('Gagal test print: ' + (err.message || err), 'error');
+    }
+  } else {
+    showToast('Printer belum terhubung via Bluetooth. Hubungkan terlebih dahulu.', 'warning');
+  }
+}
+
+function savePrinterSettings(e) {
+  e.preventDefault();
+  appState.settings.printer.connection = document.getElementById('setPrConn').value;
+  appState.settings.printer.paperSize = document.getElementById('setPrPaper').value;
+  appState.settings.printer.copies = Math.max(1, Number(document.getElementById('setPrCopies').value) || 1);
+  appState.settings.receipt.paperSize = appState.settings.printer.paperSize;
+  syncAction();
+  renderAll(true);
+  showToast('Pengaturan koneksi printer disimpan!');
+}
+
+async function handleReceiptPrintClick() {
+  const pr = appState.settings?.printer || {};
+  const copies = Math.max(1, Number(pr.copies) || 1);
+  if (pr.connection === 'BLUETOOTH' && btPrinterCharacteristic && lastFormattedReceiptText) {
+    try {
+      for (let i = 0; i < copies; i++) {
+        await writeTextToBluetoothPrinter(lastFormattedReceiptText);
+      }
+      showToast(`Struk dicetak ke ${pr.deviceName || 'Printer Bluetooth'}!`);
+      return;
+    } catch (err) {
+      showToast('Gagal cetak Bluetooth, beralih ke cetak browser...', 'warning');
+    }
+  }
   window.print();
 }
 
@@ -3802,6 +4039,8 @@ function buildSettingsPage() {
 const s = appState.settings;
 const b = s.appBranding;
 const r = s.receipt;
+const pr = s.printer || {};
+const btConnected = Boolean(pr.connected && btPrinterCharacteristic);
 return `
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
     <form onsubmit="saveBrandingSettings(event)" class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
@@ -3817,6 +4056,14 @@ return `
 
     <form onsubmit="saveReceiptSettings(event)" class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3">
       <h3 class="text-sm font-extrabold text-slate-900">Struk Thermal</h3>
+      <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+        ${r.logo ? `<img src="${escapeHtml(r.logo)}" alt="Logo Struk" class="w-12 h-12 rounded-lg object-contain bg-white border border-slate-200" />` : `<div class="w-12 h-12 rounded-lg bg-slate-200/70 text-slate-500 flex items-center justify-center font-bold text-[10px]">No Logo</div>`}
+        <div class="flex-1 space-y-1">
+          <label class="block font-bold text-slate-700">Logo Struk (Opsional)</label>
+          <input type="file" accept="image/*" onchange="handleReceiptLogoUpload(event)" class="text-[11px] w-full" />
+        </div>
+        ${r.logo ? `<button type="button" onclick="appState.settings.receipt.logo=''; syncAction(); renderAll(true); showToast('Logo struk dihapus','warning');" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-600 font-bold">Hapus</button>` : ''}
+      </div>
       <div><label class="block font-bold text-slate-600 mb-1">Nama Toko di Struk</label><input id="setRcptName" type="text" value="${escapeHtml(r.storeName)}" class="w-full px-3 py-2 rounded-xl font-bold" /></div>
       <div><label class="block font-bold text-slate-600 mb-1">Alamat</label><input id="setRcptAddr" type="text" value="${escapeHtml(r.address)}" class="w-full px-3 py-2 rounded-xl font-semibold" /></div>
       <div class="grid grid-cols-2 gap-2.5">
@@ -3824,7 +4071,52 @@ return `
         <div><label class="block font-bold text-slate-600 mb-1">Ukuran Kertas</label><select id="setRcptPaper" class="w-full px-3 py-2 rounded-xl font-bold"><option value="58mm" ${r.paperSize==='58mm'?'selected':''}>58mm</option><option value="80mm" ${r.paperSize==='80mm'?'selected':''}>80mm</option></select></div>
       </div>
       <div><label class="block font-bold text-slate-600 mb-1">Footer Struk</label><input id="setRcptFooter" type="text" value="${escapeHtml(r.footer)}" class="w-full px-3 py-2 rounded-xl font-semibold" /></div>
+      <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+        <input id="setRcptAutoPrint" type="checkbox" ${pr.autoPrint ? 'checked' : ''} class="w-4 h-4 accent-indigo-600" />
+        <span class="font-bold text-slate-700">Cetak otomatis setelah Checkout</span>
+      </label>
       <button type="submit" class="w-full py-2.5 rounded-xl brand-btn font-extrabold">Simpan Struk</button>
+    </form>
+
+    <form onsubmit="savePrinterSettings(event)" class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3 lg:col-span-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center">${icon('bluetooth','w-4 h-4')}</div>
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Koneksi Printer Thermal Bluetooth</h3>
+            <p class="text-[11px] text-slate-500">Hubungkan printer thermal Bluetooth (ESC/POS) atau gunakan cetak bawaan browser</p>
+          </div>
+        </div>
+        <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold border ${btConnected ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}">
+          ${btConnected ? `Terhubung: ${escapeHtml(pr.deviceName || 'Printer Bluetooth')}` : 'Belum Terhubung'}
+        </span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Mode Koneksi</label>
+          <select id="setPrConn" class="w-full px-3 py-2 rounded-xl font-bold">
+            <option value="BLUETOOTH" ${pr.connection==='BLUETOOTH'?'selected':''}>Bluetooth (Direct ESC/POS)</option>
+            <option value="BROWSER" ${pr.connection==='BROWSER'?'selected':''}>Browser Print (AirPrint / USB)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Ukuran Kertas</label>
+          <select id="setPrPaper" class="w-full px-3 py-2 rounded-xl font-bold">
+            <option value="58mm" ${(pr.paperSize||r.paperSize)==='58mm'?'selected':''}>58mm (32 karakter)</option>
+            <option value="80mm" ${(pr.paperSize||r.paperSize)==='80mm'?'selected':''}>80mm (42 karakter)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 mb-1">Jumlah Salinan (Copy)</label>
+          <input id="setPrCopies" type="number" min="1" max="5" value="${Number(pr.copies) || 1}" class="w-full px-3 py-2 rounded-xl font-extrabold" />
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 pt-1">
+        <button type="button" onclick="connectBluetoothPrinter()" class="px-4 py-2 rounded-xl brand-btn font-extrabold flex items-center gap-1.5">${icon('bluetooth','w-3.5 h-3.5')}<span>${btConnected ? 'Ganti Printer Bluetooth' : 'Hubungkan Printer Bluetooth'}</span></button>
+        ${btConnected ? `<button type="button" onclick="testPrintBluetoothPrinter()" class="px-4 py-2 rounded-xl btn-emerald font-extrabold">Test Print</button>` : ''}
+        ${btConnected ? `<button type="button" onclick="disconnectBluetoothPrinter()" class="px-4 py-2 rounded-xl btn-rose font-extrabold">Putuskan</button>` : ''}
+        <button type="submit" class="px-4 py-2 rounded-xl bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 font-extrabold">Simpan Pengaturan Printer</button>
+      </div>
     </form>
 
     <form onsubmit="saveSupabaseSettings(event)" class="force-light-surface p-5 rounded-2xl border shadow-card space-y-3 lg:col-span-2">
@@ -3839,6 +4131,18 @@ return `
       <button type="submit" class="py-2.5 px-5 rounded-xl brand-btn font-extrabold">Simpan &amp; Hubungkan Supabase</button>
     </form>
   </div>`;
+}
+function handleReceiptLogoUpload(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    appState.settings.receipt.logo = ev.target.result;
+    syncAction();
+    renderAll(true);
+    showToast('Logo struk berhasil diunggah!');
+  };
+  reader.readAsDataURL(file);
 }
 function saveBrandingSettings(e) {
   e.preventDefault();
@@ -3856,6 +4160,7 @@ function saveReceiptSettings(e) {
   appState.settings.receipt.paperSize = document.getElementById('setRcptPaper').value;
   appState.settings.receipt.footer = document.getElementById('setRcptFooter').value.trim();
   appState.settings.printer.paperSize = appState.settings.receipt.paperSize;
+  appState.settings.printer.autoPrint = Boolean(document.getElementById('setRcptAutoPrint')?.checked);
   syncAction(); renderAll(true); showToast('Pengaturan struk disimpan!');
 }
 
