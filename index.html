@@ -121,6 +121,25 @@ color: #0F172A;
 border: 1px solid rgba(196, 181, 253, 0.65);
 transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 max-width: 100%;
+min-width: 0;
+}
+/* Fix khusus Safari iOS agar input[type="date"] tidak pernah melebar melebihi card */
+input[type="date"] {
+-webkit-appearance: none;
+appearance: none;
+display: block;
+width: 100%;
+min-width: 0;
+max-width: 100%;
+box-sizing: border-box;
+min-height: 38px;
+line-height: 1.25rem;
+text-align: left;
+background-color: rgba(255, 255, 255, 0.85);
+}
+input[type="date"]::-webkit-date-and-time-value {
+text-align: left;
+margin: 0;
 }
 @media (max-width: 768px) {
 body {
@@ -3518,32 +3537,30 @@ return `
         </div>
       </div>
       <form onsubmit="addBulkMealLogs(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-        <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="bulkMealDate" type="date" value="${getSystemDateStr()}" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-        <div><label class="block font-bold text-slate-600 mb-1">Diambil per Pegawai (Rp)</label><input id="bulkMealAmount" type="number" min="0" step="any" value="${stdMeal}" required class="w-full px-3 py-2 rounded-xl font-extrabold text-indigo-700" /></div>
+        <div class="min-w-0"><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="bulkMealDate" type="date" value="${getSystemDateStr()}" required class="w-full min-w-0 max-w-full px-3 py-2 rounded-xl font-bold" /></div>
+        <div class="min-w-0"><label class="block font-bold text-slate-600 mb-1">Diambil per Pegawai (Rp)</label><input id="bulkMealAmount" type="number" min="0" step="any" value="${stdMeal}" required class="w-full min-w-0 max-w-full px-3 py-2 rounded-xl font-extrabold text-indigo-700" /></div>
         <button type="submit" class="py-2.5 px-4 rounded-xl btn-emerald font-extrabold">+ Simpan Massal (${mealEligibleCount} Pegawai)</button>
       </form>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <!-- KOLOM UANG MAKAN HARIAN -->
-      <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
+      <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3 min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="font-extrabold text-slate-900">Input Uang Makan Harian (Standar: ${formatRupiah(stdMeal)})</div>
           ${ownerMode && mealSelIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('mealLogs','uang makan')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${mealSelIds.length})</span></button>` : ''}
         </div>
         <form onsubmit="addMealLog(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-          <div><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="mealEmpId" required class="w-full px-3 py-2 rounded-xl font-bold">${empOpts}</select></div>
-          <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="mealDate" type="date" value="${getSystemDateStr()}" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-          <div><label class="block font-bold text-slate-600 mb-1">Diambil (Rp)</label><input id="mealAmount" type="number" min="0" step="any" value="${stdMeal}" required class="w-full px-3 py-2 rounded-xl font-extrabold" /></div>
+          <div class="min-w-0"><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="mealEmpId" required class="w-full min-w-0 max-w-full px-3 py-2 rounded-xl font-bold">${empOpts}</select></div>
+          <div class="min-w-0"><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="mealDate" type="date" value="${getSystemDateStr()}" required class="w-full min-w-0 max-w-full px-3 py-2 rounded-xl font-bold" /></div>
+          <div class="min-w-0"><label class="block font-bold text-slate-600 mb-1">Diambil (Rp)</label><input id="mealAmount" type="number" min="0" step="any" value="${stdMeal}" required class="w-full min-w-0 max-w-full px-3 py-2 rounded-xl font-extrabold" /></div>
           <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl brand-btn font-extrabold">+ Simpan Uang Makan</button>
         </form>
         <div class="border border-slate-100 rounded-xl overflow-x-auto">
-          <table class="w-full text-left min-w-[420px]">
+          <table class="w-full text-left">
             <thead class="bg-slate-50 text-slate-400 font-bold border-b border-slate-100"><tr>
               ${ownerMode ? `<th class="py-2 px-3 w-8"><input type="checkbox" ${allMealSel ? 'checked' : ''} onchange="toggleBulkSelectAll('mealLogs', ${mealIdsJson}, this.checked)" title="Pilih Semua" class="w-4 h-4 accent-rose-600 cursor-pointer" /></th>` : ''}
-              <th class="py-2 px-3">Pegawai &amp; Tgl</th>
-              <th class="py-2 px-3 text-right">Diambil</th>
-              <th class="py-2 px-3 text-right">Sisa / Minus</th>
+              <th class="py-2 px-3">Pegawai &amp; Rincian</th>
               <th class="py-2 px-3 text-right">Aksi</th>
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
@@ -3555,34 +3572,35 @@ return `
                 const diffLabel = diff === 0
                   ? '<span class="text-slate-400 font-semibold">Pas (Rp 0)</span>'
                   : diff > 0
-                    ? `<span class="text-emerald-600 font-extrabold">+${formatRupiah(diff)}</span>`
-                    : `<span class="text-rose-600 font-extrabold">-${formatRupiah(Math.abs(diff))}</span>`;
+                    ? `<span class="text-emerald-600 font-bold">Sisa +${formatRupiah(diff)}</span>`
+                    : `<span class="text-rose-600 font-bold">Minus -${formatRupiah(Math.abs(diff))}</span>`;
                 return `<tr class="${checked ? 'bg-rose-50/40' : ''}">
-                  ${ownerMode ? `<td class="py-2 px-3"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('mealLogs','${escapeJsAttr(m.id)}',this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" /></td>` : ''}
-                  <td class="py-2 px-3"><b>${escapeHtml(emp ? emp.name : '-')}</b><div class="text-slate-400">${escapeHtml(m.date)}</div></td>
-                  <td class="py-2 px-3 text-right font-bold text-slate-800">${formatRupiah(taken)}</td>
-                  <td class="py-2 px-3 text-right">${diffLabel}</td>
-                  <td class="py-2 px-3 text-right space-x-2 whitespace-nowrap">
+                  ${ownerMode ? `<td class="py-2 px-3 align-top"><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('mealLogs','${escapeJsAttr(m.id)}',this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer mt-0.5" /></td>` : ''}
+                  <td class="py-2 px-3">
+                    <div class="font-bold text-slate-900">${escapeHtml(emp ? emp.name : '-')} <span class="text-slate-400 font-semibold">• ${escapeHtml(m.date)}</span></div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Diambil: <b class="text-slate-700">${formatRupiah(taken)}</b> • ${diffLabel}</div>
+                  </td>
+                  <td class="py-2 px-3 text-right align-top space-x-2 whitespace-nowrap">
                     <button type="button" onclick="openEditFinanceLogModal('MEAL','${escapeJsAttr(m.id)}')" class="text-amber-600 font-bold">Edit</button>
                     ${ownerMode ? `<button type="button" onclick="markDeleted('mealLogs','${escapeJsAttr(m.id)}'); appState.mealLogs=appState.mealLogs.filter(x=>x.id!=='${escapeJsAttr(m.id)}'); selectedBulkIds.mealLogs=(selectedBulkIds.mealLogs||[]).filter(x=>x!=='${escapeJsAttr(m.id)}'); renderAll(true);" class="text-rose-600 font-bold">Hapus</button>` : ''}
                   </td>
                 </tr>`;
-              }).join('') || `<tr><td colspan="${ownerMode ? 5 : 4}" class="py-6 text-center text-slate-400">Belum ada data uang makan.</td></tr>`}
+              }).join('') || `<tr><td colspan="${ownerMode ? 3 : 2}" class="py-6 text-center text-slate-400">Belum ada data uang makan.</td></tr>`}
             </tbody>
           </table>
         </div>
       </div>
 
       <!-- KOLOM KASBON PEGAWAI -->
-      <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3">
+      <div class="force-light-surface p-4 rounded-2xl border shadow-card space-y-3 min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="font-extrabold text-slate-900">Input Kasbon Pegawai</div>
           ${ownerMode && kasbonSelIds.length > 0 ? `<button type="button" onclick="deleteBulkSelected('kasbonLogs','kasbon')" class="px-3 py-1.5 rounded-xl btn-rose text-xs font-extrabold flex items-center gap-1">${icon('trash-2','w-3.5 h-3.5')}<span>Hapus Terpilih (${kasbonSelIds.length})</span></button>` : ''}
         </div>
         <form onsubmit="addKasbonLog(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
-          <div><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="kasbonEmpId" required class="w-full px-3 py-2 rounded-xl font-bold">${empOpts}</select></div>
-          <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="kasbonDate" type="date" value="${getSystemDateStr()}" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-          <div><label class="block font-bold text-slate-600 mb-1">Nominal (Rp)</label><input id="kasbonAmount" type="number" min="1" step="any" required placeholder="50000" class="w-full px-3 py-2 rounded-xl font-extrabold text-rose-600" /></div>
+          <div class="min-w-0"><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="kasbonEmpId" required class="w-full min-w-0 max-w-full px-3 py-2 rounded-xl font-bold">${empOpts}</select></div>
+          <div class="min-w-0"><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="kasbonDate" type="date" value="${getSystemDateStr()}" required class="w-full min-w-0 max-w-full px-3 py-2 rounded-xl font-bold" /></div>
+          <div class="min-w-0"><label class="block font-bold text-slate-600 mb-1">Nominal (Rp)</label><input id="kasbonAmount" type="number" min="1" step="any" required placeholder="50000" class="w-full min-w-0 max-w-full px-3 py-2 rounded-xl font-extrabold text-rose-600" /></div>
           <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl btn-rose font-extrabold">+ Simpan Kasbon</button>
         </form>
         <div class="border border-slate-100 rounded-xl overflow-x-auto">
