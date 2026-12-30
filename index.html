@@ -509,7 +509,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 </div>
 <div>
 <label class="block font-bold text-slate-600 mb-1">Harga Kesepakatan (Rp)</label>
-<input id="editCrpPrice" type="number" min="1"  required class="w-full px-3 py-2 rounded-xl font-extrabold text-brand" />
+<input id="editCrpPrice" type="number" min="1" step="any" required class="w-full px-3 py-2 rounded-xl font-extrabold text-brand" />
 </div>
 <div>
 <label class="block font-bold text-slate-600 mb-1">Status Cucian</label>
@@ -705,7 +705,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 <form onsubmit="saveEditedFinanceLog(event)" class="space-y-3 text-xs">
 <div><label class="block font-bold text-slate-600 mb-1">Pegawai</label><select id="editFinEmp" class="w-full px-3 py-2 rounded-xl font-bold"></select></div>
 <div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="editFinDate" type="date" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
-<div><label id="editFinAmountLabel" class="block font-bold text-slate-600 mb-1">Nominal (Rp)</label><input id="editFinAmount" type="number" min="0"  required class="w-full px-3 py-2 rounded-xl font-extrabold" /></div>
+<div><label id="editFinAmountLabel" class="block font-bold text-slate-600 mb-1">Nominal (Rp)</label><input id="editFinAmount" type="number" min="0" step="any" required class="w-full px-3 py-2 rounded-xl font-extrabold" /></div>
 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
 <button type="button" onclick="closeModal('editFinanceLogModal')" class="px-4 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-600">Batal</button>
 <button type="submit" class="px-4 py-2 rounded-xl brand-btn font-extrabold">Simpan Perubahan</button>
@@ -884,6 +884,17 @@ return Boolean(it && (it.category === 'CARPET' || it.carpetOrderId));
 }
 function isWashServiceCategory(cat) {
 return cat === 'CARWASH' || cat === 'MOTOR' || cat === 'CARPET' || cat === 'LAINNYA';
+}
+function isVehicleService(cat) {
+return cat === 'CARWASH' || cat === 'MOTOR' || cat === 'LAINNYA';
+}
+function getMainVehicleItem(items) {
+return (items || []).find(i => i.category === 'CARWASH' || i.category === 'MOTOR');
+}
+function syncFollowWashers(items) {
+const main = getMainVehicleItem(items);
+if (!main) return;
+items.forEach(i => { if (i.category === 'LAINNYA') i.washerIds = [...(main.washerIds || [])]; });
 }
 function isCustomPriceItem(it) {
 return Boolean(it && (it.allowCustomPrice || it.customPrice));
@@ -2138,7 +2149,7 @@ function addItemToCart(catId) {
 const cat = appState.catalog.find(c => c.id === catId);
 if (!cat) return;
 const ex = appState.cart.items.find(i => i.itemId === catId && !i.carpetOrderId);
-if (ex) ex.qty += 1;
+if (ex) { if (!isVehicleService(ex.category)) ex.qty += 1; }
 else appState.cart.items.push({ itemId: cat.id, name: cat.name, category: cat.category, price: cat.price, customPrice: Boolean(cat.allowCustomPrice), qty: 1, washerIds: [], carpetOrderId: null });
 if (!appState.cart.cashManuallyEdited) appState.cart.cashReceived = getCartTotal();
 renderAll();
@@ -2170,6 +2181,7 @@ if (!appState.cart.items.length) {
 body.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">Keranjang masih kosong. Pilih layanan dari Katalog POS, Antrean Mobil, atau Antrean Karpet.</div>`;
 return;
 }
+syncFollowWashers(appState.cart.items);
 renderCustomerDatalist();
 const total = getCartTotal();
 if (!appState.cart.cashManuallyEdited && appState.cart.paymentMethod === 'Cash') appState.cart.cashReceived = total;
@@ -2197,14 +2209,14 @@ body.innerHTML = `
                <button type="button" onclick="appState.cart.items.splice(${idx},1); renderCartModalBody(); renderAll();" class="text-rose-600 font-bold">Hapus</button>
              </div>
              <div class="flex flex-wrap items-center justify-between gap-2">
-               <div class="flex items-center gap-1.5">
+               ${isVehicleService(it.category) ? '<div></div>' : `<div class="flex items-center gap-1.5">
                  <button type="button" onclick="if(appState.cart.items[${idx}].qty>1){appState.cart.items[${idx}].qty--; renderCartModalBody(); renderAll();}" class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold">−</button>
                  <span class="w-6 text-center font-extrabold">${it.qty}</span>
                  <button type="button" onclick="appState.cart.items[${idx}].qty++; renderCartModalBody(); renderAll();" class="w-7 h-7 rounded-lg bg-white border border-slate-200 font-bold">+</button>
-               </div>
+               </div>`}
                ${it.customPrice ? `<input type="number" min="0" step="any" value="${it.price}" onchange="appState.cart.items[${idx}].price=Number(this.value)||0; renderCartModalBody();" class="w-28 px-2.5 py-1 rounded-lg text-right font-extrabold text-indigo-600" />` : `<span class="font-extrabold text-slate-900">${formatRupiah(it.price * it.qty)}</span>`}
              </div>
-             ${isWashServiceCategory(it.category) ? `
+             ${it.category === 'LAINNYA' && getMainVehicleItem(appState.cart.items) ? `<div class="pt-2 border-t border-slate-200/70 text-slate-500 font-semibold">Carwasher mengikuti kendaraan utama</div>` : isWashServiceCategory(it.category) ? `
                <div class="pt-2 border-t border-slate-200/70 space-y-1.5">
                  <div class="font-bold text-slate-600">Pilih Carwasher (wajib saat Checkout):</div>
                  <div class="flex flex-wrap gap-1.5">${cws.map(w => {
@@ -2335,7 +2347,7 @@ function addItemToCartInModal(catId) {
 const cat = (appState.catalog || []).find(c => c.id === catId);
 if (!cat) return;
 const ex = appState.cart.items.find(i => i.itemId === catId && !i.carpetOrderId);
-if (ex) ex.qty += 1;
+if (ex) { if (!isVehicleService(ex.category)) ex.qty += 1; }
 else appState.cart.items.push({ itemId: cat.id, name: cat.name, category: cat.category, price: cat.price, customPrice: Boolean(cat.allowCustomPrice), qty: 1, washerIds: [], carpetOrderId: null });
 if (!appState.cart.cashManuallyEdited) appState.cart.cashReceived = getCartTotal();
 renderCartModalBody();
@@ -2348,8 +2360,9 @@ const ord = (appState.carQueue || []).find(o => o.id === queueId);
 const cat = (appState.catalog || []).find(c => c.id === catId);
 if (!ord || !cat) return;
 const ex = ord.items.find(i => i.itemId === catId && !i.carpetOrderId);
-if (ex) ex.qty += 1;
+if (ex) { if (!isVehicleService(ex.category)) ex.qty += 1; }
 else ord.items.push({ itemId: cat.id, name: cat.name, category: cat.category, price: cat.price, customPrice: Boolean(cat.allowCustomPrice), qty: 1, washerIds: [], carpetOrderId: null });
+syncFollowWashers(ord.items);
 if (appState.cart.editingCarQueueId === queueId) appState.cart.items = ord.items.map(i => ({ ...i, washerIds: [...(i.washerIds || [])] }));
 syncAction();
 renderAll(true);
@@ -2560,8 +2573,7 @@ document.getElementById('receiptPrintArea').innerHTML = `
        </div>
        <div class="space-y-1 border-b border-dashed border-slate-400 pb-2">
          ${ord.items.map(it => {
-           const ws = (it.washerIds || []).map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ');
-           return `<div><div class="flex justify-between gap-2"><span>${it.qty}x ${escapeHtml(it.name)}</span><span>${formatRupiah(it.price * it.qty)}</span></div>${ws ? `<div class="text-slate-500">  Pencuci: ${escapeHtml(ws)}</div>` : ''}</div>`;
+           return `<div><div class="flex justify-between gap-2"><span>${it.qty}x ${escapeHtml(it.name)}</span><span>${formatRupiah(it.price * it.qty)}</span></div></div>`;
          }).join('')}
        </div>
        <div class="flex justify-between font-bold"><span>ESTIMASI TOTAL</span><span>${formatRupiah(total)}</span></div>
@@ -2580,9 +2592,7 @@ lastFormattedReceiptText = [
   `Kendaraan: ${vehicleLabel} (${formatPlateLabel(ord.plateNumber)})`,
   _dashQ,
   ...ord.items.flatMap(it => {
-    const ws = (it.washerIds || []).map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ');
     const lines = [formatThermalLine(`${it.qty}x ${it.name}`, formatRupiah(it.price * it.qty), _paperWidthQ)];
-    if (ws) lines.push(`  Pencuci: ${ws}`);
     return lines;
   }),
   _dashQ,
@@ -2635,8 +2645,7 @@ document.getElementById('receiptPrintArea').innerHTML = `
        </div>
        <div class="space-y-1 border-b border-dashed border-slate-400 pb-2">
          ${trx.items.map(it => {
-           const ws = (it.washerIds || []).map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ');
-           return `<div><div class="flex justify-between gap-2"><span>${it.qty}x ${escapeHtml(it.name)}</span><span>${formatRupiah(it.price * it.qty)}</span></div>${ws ? `<div class="text-slate-500">  Pencuci: ${escapeHtml(ws)}</div>` : ''}</div>`;
+           return `<div><div class="flex justify-between gap-2"><span>${it.qty}x ${escapeHtml(it.name)}</span><span>${formatRupiah(it.price * it.qty)}</span></div></div>`;
          }).join('')}
        </div>
        <div class="space-y-0.5">
@@ -2660,9 +2669,7 @@ lastFormattedReceiptText = [
   isCarpetTrx ? `Jenis: ${vehicleLabel}` : `Kendaraan: ${vehicleLabel} (${formatPlateLabel(trx.plateNumber)})`,
   _dash,
   ...trx.items.flatMap(it => {
-    const ws = (it.washerIds || []).map(id => appState.employees.find(e => e.id === id)?.name).filter(Boolean).join(', ');
     const lines = [formatThermalLine(`${it.qty}x ${it.name}`, formatRupiah(it.price * it.qty), _paperWidth)];
-    if (ws) lines.push(`  Pencuci: ${ws}`);
     return lines;
   }),
   _dash,
@@ -3362,8 +3369,12 @@ const subtitleEl = document.getElementById('slipPreviewSubtitle');
 const pdfName = (subtitleEl?.textContent || 'Slip_Gaji.pdf').replace(/\.pdf$/i, '');
 document.title = pdfName;
 document.body.classList.add('printing-slip');
+const pageStyle = document.createElement('style');
+pageStyle.textContent = '@page { size: A4 portrait; margin: 12mm; }';
+document.head.appendChild(pageStyle);
 const cleanup = () => {
 document.body.classList.remove('printing-slip');
+pageStyle.remove();
 document.title = oldTitle;
 window.removeEventListener('afterprint', cleanup);
 };
