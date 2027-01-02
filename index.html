@@ -163,6 +163,11 @@ backdrop-filter: blur(8px);
 -webkit-backdrop-filter: blur(8px);
 }
 
+@media screen {
+.modal-backdrop { box-shadow: 0 0 0 100vmax rgba(30, 27, 75, 0.42); overscroll-behavior: contain; }
+html.modal-open, html.modal-open body { overflow: hidden !important; }
+}
+
 .sync-pill {
 background: rgba(255, 255, 255, 0.72);
 border: 1px solid rgba(196, 181, 253, 0.55);
@@ -2190,6 +2195,7 @@ const suggestions = getCashSuggestions(total);
 const cws = getCarwashers();
 const recalledId = appState.cart.editingCarQueueId;
 body.innerHTML = `
+       <label class="flex items-center justify-between gap-2 text-xs font-bold text-slate-600">Tanggal Transaksi <input type="date" value="${escapeHtml(appState.cart.date || getSystemDateStr())}" onchange="appState.cart.date=this.value" class="px-3 py-2 rounded-xl text-xs font-bold" /></label>
        ${recalledId ? `
          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-sky-50 border border-sky-200 text-sky-800 text-xs">
            <span class="font-bold flex items-center gap-1.5">${icon('car','w-3.5 h-3.5')}<span>Antrean Dipanggil: <b>${escapeHtml(recalledId)}</b></span></span>
@@ -2355,6 +2361,21 @@ renderAll(true);
 showToast(`"${cat.name}" ditambah ke pesanan`);
 }
 
+function setQueueDate(kind, id, value) {
+const list = kind === 'car' ? appState.carQueue : appState.carpetOrders;
+const ord = (list || []).find(o => o.id === id);
+if (!ord || !value) return renderAll(true);
+ord.dateIn = value;
+syncAction();
+renderAll(true);
+showToast(`Tanggal ${ord.id} diperbarui`);
+}
+// Kunci halaman belakang selama pop up terbuka
+document.addEventListener('DOMContentLoaded', () => {
+const modals = document.querySelectorAll('.modal-backdrop');
+const lock = () => document.documentElement.classList.toggle('modal-open', Array.from(modals).some(m => !m.classList.contains('hidden')));
+modals.forEach(m => new MutationObserver(lock).observe(m, { attributes: true, attributeFilter: ['class'] }));
+});
 function addServiceToCarQueue(queueId, catId) {
 const ord = (appState.carQueue || []).find(o => o.id === queueId);
 const cat = (appState.catalog || []).find(c => c.id === catId);
@@ -2424,7 +2445,7 @@ if (!appState.cart.items.length) return showToast('Keranjang kosong!', 'error');
 for (const it of appState.cart.items) {
 if ((Number(it.price) || 0) <= 0) return showToast(`Harga "${it.name}" harus lebih dari 0!`, 'error');
 }
-const dateIn = getSystemDateStr();
+const dateIn = appState.cart.date || getSystemDateStr();
 const existingId = appState.cart.editingCarQueueId;
 const typedVehicle = appState.cart.carBrand.trim();
 if (typedVehicle) ensureVehicleSaved(typedVehicle);
@@ -2435,6 +2456,7 @@ savedOrder = (appState.carQueue || []).find(o => o.id === existingId);
 }
 if (savedOrder) {
 isUpdate = true;
+if (appState.cart.date) savedOrder.dateIn = appState.cart.date;
 savedOrder.customer = appState.cart.customer.trim() || 'Pelanggan Umum';
 savedOrder.phone = String(appState.cart.phone || '').trim();
 savedOrder.carBrand = appState.cart.carBrand.trim();
@@ -2494,7 +2516,7 @@ if (it.price <= 0) return showToast(`Harga "${it.name}" harus lebih dari 0!`, 'e
 const method = appState.cart.paymentMethod;
 const received = method === 'Cash' ? (Number(appState.cart.cashReceived) || 0) : total;
 if (method === 'Cash' && received < total) return showToast('Nominal tunai kurang dari total tagihan!', 'error');
-const date = getSystemDateStr();
+const date = appState.cart.date || getSystemDateStr();
 const trxId = generateSeqId(appState.transactions, 'TRX', date);
 const typedVehicle = appState.cart.carBrand.trim();
 if (typedVehicle) ensureVehicleSaved(typedVehicle);
@@ -2739,6 +2761,7 @@ return `
                      <div class="text-sm font-extrabold text-slate-900">${escapeHtml(vehicleLabel)} <span class="text-slate-500 font-bold">• ${escapeHtml(formatPlateLabel(ord.plateNumber))}</span></div>
                      <div class="text-slate-600 font-semibold">Pelanggan: <b>${escapeHtml(ord.customer)}</b> • ${escapeHtml(ord.dateIn)} ${escapeHtml(ord.timeIn)}</div>
                      <div class="text-slate-600">${ord.items.map(i => `${i.qty}x ${escapeHtml(i.name)}`).join(', ')}</div>
+                     <label class="flex items-center gap-2 text-slate-500 font-semibold">Tanggal <input type="date" value="${escapeHtml(ord.dateIn)}" onchange="setQueueDate('car', '${escapeJsAttr(ord.id)}', this.value)" class="px-2 py-1 rounded-lg text-xs font-bold" /></label>
                      <div class="text-slate-500">Carwasher: ${ws ? `<b class="text-indigo-700">${escapeHtml(ws)}</b>` : '<span class="text-amber-600 font-bold">Belum dipilih</span>'}</div>
                      <select onchange="if(this.value){ addServiceToCarQueue('${escapeJsAttr(ord.id)}', this.value); }" class="w-full px-3 py-1.5 rounded-xl text-xs font-bold text-indigo-700 bg-white border border-indigo-200">
                        <option value="">+ Tambah layanan...</option>
@@ -2869,6 +2892,7 @@ return `
                    <div class="flex items-start justify-between gap-2"><div class="flex flex-wrap items-center gap-1.5">${ownerMode ? `<input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleBulkSelect('carpetOrders', '${escapeJsAttr(ord.id)}', this.checked)" class="w-4 h-4 accent-rose-600 cursor-pointer" />` : ''}<span class="font-extrabold text-indigo-600">${escapeHtml(ord.id)}</span>${badge}</div><span class="text-sm font-extrabold text-slate-900">${formatRupiah(ord.price)}</span></div>
                    <div class="font-extrabold text-slate-900">${escapeHtml(ord.customer)} ${ord.phone ? `<span class="text-slate-400 font-semibold">• ${escapeHtml(ord.phone)}</span>` : ''}</div>
                    <div class="text-slate-600 font-semibold">${escapeHtml(ord.carpetType)} (${escapeHtml(ord.carpetSize)})</div>
+                   <label class="flex items-center gap-2 text-slate-500 font-semibold">Tanggal <input type="date" value="${escapeHtml(ord.dateIn)}" onchange="setQueueDate('carpet', '${escapeJsAttr(ord.id)}', this.value)" class="px-2 py-1 rounded-lg text-xs font-bold" /></label>
                    <div class="text-slate-500">Carwasher: ${ws ? `<b class="text-indigo-700">${escapeHtml(ws)}</b>` : '<span class="text-amber-600 font-bold">Belum dipilih</span>'}</div>
                  </div>
                  <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5">
