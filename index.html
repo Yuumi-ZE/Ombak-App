@@ -168,6 +168,11 @@ backdrop-filter: blur(8px);
 html.modal-open, html.modal-open body { overflow: hidden !important; }
 }
 
+.pay-methods { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 0.375rem; }
+.pay-box > * + * { margin-top: 0.625rem; }
+#editTransactionModal > div { max-height: 90vh; max-height: 90dvh; overflow-y: auto; }
+#editTrxDate { display: block; width: 100%; min-height: 38px; -webkit-appearance: none; appearance: none; }
+
 .sync-pill {
 background: rgba(255, 255, 255, 0.72);
 border: 1px solid rgba(196, 181, 253, 0.55);
@@ -685,6 +690,7 @@ box-shadow: 0 4px 12px -4px rgba(109, 40, 217, 0.45);
 <button type="button" onclick="closeModal('editTransactionModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><span data-icon="x"></span></button>
 </div>
 <form onsubmit="saveEditedTransaction(event)" class="space-y-3 text-xs">
+<div><label class="block font-bold text-slate-600 mb-1">Tanggal</label><input id="editTrxDate" type="date" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
 <div><label class="block font-bold text-slate-600 mb-1">Nama Pelanggan</label><input id="editTrxCustomer" type="text" required class="w-full px-3 py-2 rounded-xl font-bold" /></div>
 <div><label class="block font-bold text-slate-600 mb-1">No. HP / WhatsApp</label><input id="editTrxPhone" type="text" class="w-full px-3 py-2 rounded-xl font-semibold" /></div>
 <div class="grid grid-cols-2 gap-2">
@@ -2238,9 +2244,9 @@ body.innerHTML = `
            ${(appState.catalog || []).map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${c.category}) — ${formatRupiah(c.price)}</option>`).join('')}
          </select>
        </div>
-       <div class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 space-y-2.5 text-xs">
+       <div class="pay-box p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-100 space-y-2.5 text-xs">
          <div class="flex justify-between text-sm font-extrabold text-slate-900"><span>Total Tagihan</span><span class="text-indigo-700">${formatRupiah(total)}</span></div>
-         <div class="grid grid-cols-3 gap-1.5">
+         <div class="pay-methods grid grid-cols-3 gap-1.5">
            ${['Cash','Transfer','QRIS'].map(m => `<button type="button" onclick="appState.cart.paymentMethod='${m}'; if('${m}'!=='Cash'){appState.cart.cashReceived=${total}; appState.cart.cashManuallyEdited=false;} renderCartModalBody();" class="py-1.5 rounded-xl border text-xs font-bold ${appState.cart.paymentMethod === m ? 'brand-btn' : 'bg-white border-indigo-200 text-slate-700'}">${m}</button>`).join('')}
          </div>
          ${appState.cart.paymentMethod === 'Cash' ? `
@@ -3174,6 +3180,7 @@ function openEditTransactionModal(id) {
 const trx = appState.transactions.find(t => t.id === id); if (!trx) return;
 editingTrxId = id;
 document.getElementById('editTrxSubtitle').textContent = `${trx.id} • ${trx.date} ${trx.time}`;
+document.getElementById('editTrxDate').value = trx.date;
 document.getElementById('editTrxCustomer').value = trx.customer;
 document.getElementById('editTrxPhone').value = trx.phone || '';
 document.getElementById('editTrxCarBrand').value = trx.carBrand || '';
@@ -3184,6 +3191,7 @@ openModal('editTransactionModal');
 function saveEditedTransaction(e) {
 e.preventDefault();
 const trx = appState.transactions.find(t => t.id === editingTrxId); if (!trx) return;
+trx.date = document.getElementById('editTrxDate').value || trx.date;
 trx.customer = document.getElementById('editTrxCustomer').value.trim();
 trx.phone = document.getElementById('editTrxPhone').value.trim();
 trx.carBrand = document.getElementById('editTrxCarBrand').value.trim();
